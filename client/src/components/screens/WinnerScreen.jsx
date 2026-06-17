@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { useGame } from '../../context/GameContext.jsx';
 import BlobCharacter from '../characters/BlobCharacter.jsx';
+import Character3D from '../characters/Character3DLazy.jsx';
 import ConfettiCanvas from '../ui/ConfettiCanvas.jsx';
 import { fonts } from '../../gameTheme.js';
 
@@ -55,19 +56,16 @@ export default function WinnerScreen() {
         {winners.length === 0 && <p className="text-white text-2xl" style={{ fontFamily: fonts.display }}>No winner this time!</p>}
         {winners.map((w) => (
           <div key={w.id} className="relative flex flex-col items-center">
-            {/* crown drops from above */}
+            {/* Real 3D winner (crown built into the model), on a clay hand */}
             <motion.div
-              initial={{ y: -160, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 12, delay: 0.5 }}
-              className="z-10 -mb-3"
+              initial={{ scale: 0.2, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 240, damping: 13, delay: 0.3 }}
+              className="z-10 -mb-8"
             >
-              <Crown size={72} />
+              <Character3D type={w.avatar} size={240} mood="excited" crown />
             </motion.div>
-            <motion.div animate={{ y: [0, -12, 0], rotate: [0, 4, -4, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}>
-              <BlobCharacter type={w.avatar} size={150} mood="excited" />
-            </motion.div>
-            <div className="-mt-6">
+            <div className="-mt-4">
               <ClayHand width={300} />
             </div>
             <div className="px-4 py-1 rounded-xl text-white -mt-6 z-10" style={{ background: '#1a2a6e', fontFamily: fonts.display, fontSize: '1.5rem' }}>

@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { useGame } from '../context/GameContext.jsx';
 import CharacterAvatar from './characters/CharacterAvatar.jsx';
+import Character3D from './characters/Character3DLazy.jsx';
 import ConfettiCanvas from './ui/ConfettiCanvas.jsx';
 import { fonts } from '../gameTheme.js';
 
@@ -19,9 +20,7 @@ export default function WinnerScreen() {
       {iWon && <ConfettiCanvas count={160} />}
       {iWon ? (
         <>
-          <motion.div animate={{ y: [0, -10, 0], rotate: [0, 5, -5, 0] }} transition={{ duration: 1.4, repeat: Infinity }}>
-            <CharacterAvatar avatar={me.avatar} color={me.color} size={150} mood="excited" />
-          </motion.div>
+          <Character3D type={me.avatar} size={200} mood="excited" crown />
           <h1 className="text-quipgold mt-4 mb-2" style={{ fontFamily: fonts.heading, fontSize: '3.5rem', textShadow: '3px 3px 0 #000' }}>
             YOU WIN!
           </h1>

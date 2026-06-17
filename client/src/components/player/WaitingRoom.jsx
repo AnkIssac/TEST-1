@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext.jsx';
 import CharacterAvatar from '../characters/CharacterAvatar.jsx';
+import Character3D from '../characters/Character3DLazy.jsx';
 import BlobCharacter from '../characters/BlobCharacter.jsx';
 import { fonts } from '../../gameTheme.js';
 
@@ -18,7 +19,7 @@ export default function WaitingRoom() {
   return (
     <div className="px-6 py-8 text-center">
       <div className="flex flex-col items-center gap-2 mb-6">
-        <CharacterAvatar avatar={me.avatar} color={me.color} size={120} mood="idle" />
+        <Character3D type={me.avatar} size={180} mood="idle" />
         <p className="text-white/80" style={{ fontFamily: fonts.body }}>
           You're in as <span className="text-white" style={{ fontFamily: fonts.display }}>{me.colorName}</span>
         </p>

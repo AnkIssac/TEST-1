@@ -58,6 +58,7 @@ export default function VotingPhase() {
             key={ans.optionId}
             accent={accentFor(idx, isThriplash)}
             isSafety={ans.isSafety}
+            popDelay={idx * 0.12}
             voters={isVoting ? <VoterStack count={counts[ans.optionId] || 0} /> : null}
           >
             {ans.text}

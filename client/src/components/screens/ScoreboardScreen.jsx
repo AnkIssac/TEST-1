@@ -29,7 +29,7 @@ export default function ScoreboardScreen() {
             <div className="w-10 text-center text-quipgold" style={{ fontFamily: fonts.heading, fontSize: '2rem' }}>
               {p.rank}
             </div>
-            <BlobCharacter type={p.avatar} size={48} animate={false} />
+            <BlobCharacter type={p.avatar} size={48} mood={p.rank === 1 ? 'excited' : 'idle'} animate={p.rank === 1} />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-white truncate" style={{ fontFamily: fonts.display, fontSize: '1.3rem' }}>
