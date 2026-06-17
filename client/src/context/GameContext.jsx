@@ -100,6 +100,7 @@ export function GameProvider({ children }) {
     }
     function onImageReady(img) {
       setRevealImage(img || null);
+      if (img && img.imageUrl) playSound('whoosh');
     }
 
     socket.on('connect', onConnect);

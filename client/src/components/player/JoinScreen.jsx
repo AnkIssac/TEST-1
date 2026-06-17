@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useGame } from '../../context/GameContext.jsx';
 import ClayButton from '../ui/ClayButton.jsx';
+import ClayTitle from '../ui/ClayTitle.jsx';
 import { fonts } from '../../gameTheme.js';
 
 const MAX_USERNAME = 16;
@@ -28,11 +29,8 @@ export default function JoinScreen({ onJoined }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-6 py-10">
       <div className="w-full max-w-[480px]">
-        <h1 className="text-center leading-none mb-1" style={{ fontFamily: fonts.heading, fontSize: 'clamp(3rem,16vw,5rem)', textShadow: '3px 3px 0 #000' }}>
-          <span style={{ color: '#f97316' }}>QUIP</span>
-          <span style={{ color: '#a855f7' }}>LASH</span>
-        </h1>
-        <p className="text-center text-white/70 mb-8" style={{ fontFamily: fonts.body }}>
+        <ClayTitle text="QUIPLASH" size="clamp(3rem,15vw,5rem)" arch={0.5} fan={3} depth={6} />
+        <p className="text-center text-white/70 mb-8 mt-2" style={{ fontFamily: fonts.body }}>
           Type your answer. Win the votes.
         </p>
 

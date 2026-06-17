@@ -3,9 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../../context/GameContext.jsx';
 import CharacterAvatar from '../characters/CharacterAvatar.jsx';
 import ClayButton from '../ui/ClayButton.jsx';
+import ClayTitle from '../ui/ClayTitle.jsx';
 import { fonts } from '../../gameTheme.js';
-
-const clayShadow = '3px 3px 0 #000, 5px 5px 0 rgba(0,0,0,0.3)';
 
 export default function LobbyScreen() {
   const { players, hostRoomCode, payload, actions } = useGame();
@@ -16,13 +15,10 @@ export default function LobbyScreen() {
 
   return (
     <div className="flex flex-col items-center text-center px-6 pt-4 pb-32">
-      {/* Title: orange left, purple right, extruded clay */}
-      <h1 className="leading-none" style={{ fontFamily: fonts.heading, fontSize: 'clamp(3.5rem, 11vw, 9rem)', textShadow: clayShadow }}>
-        <span style={{ color: '#f97316' }}>QUIP</span>
-        <span style={{ color: '#a855f7' }}>LASH</span>
-      </h1>
+      {/* Title: orange left, purple right, arched + extruded clay */}
+      <ClayTitle text="QUIPLASH" />
 
-      <p className="text-white text-2xl mt-2" style={{ fontFamily: fonts.body, fontWeight: 800 }}>
+      <p className="text-white text-2xl mt-4" style={{ fontFamily: fonts.body, fontWeight: 800 }}>
         Join at <span style={{ color: '#ffd23f' }}>ankgames.tv</span> with code:
       </p>
       <div

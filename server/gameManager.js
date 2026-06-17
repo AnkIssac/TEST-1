@@ -805,18 +805,33 @@ function revealVotes(room) {
   // Wait for host_next to continue.
 }
 
-// Choose the description sent to the image generator for a reveal.
+// Strip the "___" blank and trailing punctuation so the prompt reads as a scene.
+function cleanQuestion(text) {
+  return (text || '')
+    .replace(/_+/g, '')
+    .replace(/[\s:?.\-]+$/, '')
+    .trim();
+}
+
+// Choose the description sent to the image generator for a reveal. We depict the
+// WINNING answer in the context of the question, e.g. question "What's in a
+// vampire's bag?" + winner "blood bags" -> "blood bags — what's in a vampire's
+// bag", which DALL-E renders as a vampire's bag full of blood bags.
 function buildImagePrompt(results) {
   if (!results || !results.breakdown || results.breakdown.length === 0) {
-    return results && results.promptText ? results.promptText : 'a chaotic party game';
+    return cleanQuestion(results && results.promptText) || 'a chaotic party game';
   }
+  const q = cleanQuestion(results.promptText);
   if (results.totalVotes === 0) {
-    return filterProfanity(results.promptText || 'a chaotic party game');
+    return q || 'a chaotic party game';
   }
   if (results.isItAQuiplash && results.breakdown.length >= 2) {
-    return filterProfanity(`${results.breakdown[0].text} versus ${results.breakdown[1].text}`);
+    const a = filterProfanity(results.breakdown[0].text);
+    const b = filterProfanity(results.breakdown[1].text);
+    return q ? `${a} versus ${b} — ${q}` : `${a} versus ${b}`;
   }
-  return filterProfanity(results.breakdown[0].text);
+  const winner = filterProfanity(results.breakdown[0].text);
+  return q ? `${winner} — ${q}` : winner;
 }
 
 // ---------------------------------------------------------------------------

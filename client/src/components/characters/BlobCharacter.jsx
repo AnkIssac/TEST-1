@@ -2,230 +2,226 @@ import React, { useId } from 'react';
 import { motion } from 'framer-motion';
 
 // ---------------------------------------------------------------------------
-// Eight clay characters + the audience ghost, all SVG (crisp at any size via
-// viewBox). Each has a feTurbulence clay texture, eyes with personality, and a
-// mood-driven mouth. Idle/excited/sad animations come from Framer Motion.
+// Eight clay characters + an audience ghost, drawn as SVG with volumetric
+// shading (radial gradients for body volume, a glossy highlight, a soft ground
+// shadow, and big "popping" googly eyes) so they read as 3D clay. Crisp at any
+// size via viewBox. Idle / excited / sad animations come from Framer Motion.
 // ---------------------------------------------------------------------------
 
-// Per-character config: intrinsic body color, the body shape, and the face
-// anchor (where eyes/mouth sit) + personality hints.
+// Per-character config: intrinsic body color, body shape, face anchor + traits.
 const CHAR = {
   droplet: {
-    color: '#4aa3df',
-    body: (c, s) => (
-      <path d="M50 8 C70 38 80 58 80 72 a30 30 0 1 1 -60 0 C20 58 30 38 50 8 Z" fill={c} stroke={s} strokeWidth="2.5" />
+    color: '#3f95d8',
+    body: (fill, stroke) => (
+      <path d="M50 8 C70 38 80 58 80 72 a30 30 0 1 1 -60 0 C20 58 30 38 50 8 Z" fill={fill} stroke={stroke} strokeWidth="2" />
     ),
-    face: { cx: 50, cy: 64, spread: 13, eyeR: 7, lookY: 2 }, // sad/tired -> looks down
+    face: { cx: 50, cy: 64, spread: 14, eyeR: 9, lookY: 3 },
     personality: 'tired',
   },
   brick: {
-    color: '#e8836b',
-    body: (c, s) => <rect x="16" y="26" width="68" height="58" rx="12" fill={c} stroke={s} strokeWidth="2.5" />,
-    face: { cx: 50, cy: 50, spread: 14, eyeR: 7, lookY: 0 },
+    color: '#e8745c',
+    body: (fill, stroke) => <rect x="15" y="24" width="70" height="60" rx="14" fill={fill} stroke={stroke} strokeWidth="2" />,
+    face: { cx: 50, cy: 48, spread: 15, eyeR: 10, lookY: 0 },
     personality: 'buckteeth',
   },
   blob: {
-    color: '#a25fd6',
-    body: (c, s) => (
-      <path d="M50 16 C74 14 86 34 84 54 C82 76 66 88 50 88 C32 88 16 76 16 54 C14 32 28 18 50 16 Z" fill={c} stroke={s} strokeWidth="2.5" />
+    color: '#9b54d3',
+    body: (fill, stroke) => (
+      <path d="M50 14 C76 12 88 34 86 55 C84 78 67 90 50 90 C33 90 16 78 16 55 C14 32 30 16 50 14 Z" fill={fill} stroke={stroke} strokeWidth="2" />
     ),
-    face: { cx: 50, cy: 50, spread: 16, eyeR: 9, lookY: -1 }, // wide curious
+    face: { cx: 50, cy: 48, spread: 17, eyeR: 12, lookY: -1 },
     personality: 'curious',
   },
   crescent: {
-    color: '#f2c14e',
-    body: (c, s) => (
-      <path d="M62 12 A40 40 0 1 0 62 88 A30 30 0 1 1 62 12 Z" fill={c} stroke={s} strokeWidth="2.5" />
+    color: '#f2bd45',
+    body: (fill, stroke) => (
+      <path d="M62 10 A42 42 0 1 0 62 90 A31 31 0 1 1 62 10 Z" fill={fill} stroke={stroke} strokeWidth="2" />
     ),
-    face: { cx: 44, cy: 50, spread: 11, eyeR: 6, lookY: 0 }, // cheerful squint
-    personality: 'squint',
+    face: { cx: 45, cy: 50, spread: 12, eyeR: 9, lookY: 0 },
+    personality: 'cheery',
   },
   pebble: {
-    color: '#5bb567',
-    body: (c, s) => (
-      <path d="M50 14 L80 32 L74 70 L40 86 L16 58 L24 26 Z" fill={c} stroke={s} strokeWidth="2.5" strokeLinejoin="round" />
+    color: '#54b061',
+    body: (fill, stroke) => (
+      <path d="M50 12 L82 32 L75 72 L40 88 L14 58 L23 25 Z" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
     ),
-    face: { cx: 49, cy: 50, spread: 13, eyeR: 7, lookY: 0 },
+    face: { cx: 49, cy: 50, spread: 14, eyeR: 10, lookY: 0 },
     personality: 'angry',
   },
   wedge: {
-    color: '#3fb6ad',
-    body: (c, s) => <polygon points="22,82 78,82 64,26 36,26" fill={c} stroke={s} strokeWidth="2.5" strokeLinejoin="round" />,
-    face: { cx: 50, cy: 56, spread: 12, eyeR: 6.5, lookY: 0 },
+    color: '#34b3aa',
+    body: (fill, stroke) => <polygon points="20,84 80,84 65,24 35,24" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />,
+    face: { cx: 50, cy: 56, spread: 13, eyeR: 9, lookY: 0 },
     personality: 'nervous',
   },
   nugget: {
-    color: '#e85aa8',
-    body: (c, s) => <ellipse cx="50" cy="58" rx="34" ry="28" fill={c} stroke={s} strokeWidth="2.5" />,
-    face: { cx: 50, cy: 56, spread: 12, eyeR: 5, lookY: 0 }, // happy dots
-    personality: 'dots',
+    color: '#e652a4',
+    body: (fill, stroke) => <ellipse cx="50" cy="58" rx="36" ry="30" fill={fill} stroke={stroke} strokeWidth="2" />,
+    face: { cx: 50, cy: 54, spread: 13, eyeR: 9, lookY: 0 },
+    personality: 'happy',
   },
   splat: {
-    color: '#f08a3c',
-    body: (c, s) => (
-      <path d="M48 12 C58 18 60 8 70 16 C76 22 88 20 84 34 C92 42 84 52 88 60 C90 74 76 72 72 82 C62 90 58 80 48 86 C38 92 34 80 24 82 C12 80 18 66 12 58 C6 48 16 40 14 30 C16 18 30 24 36 16 C40 10 42 16 48 12 Z" fill={c} stroke={s} strokeWidth="2.5" strokeLinejoin="round" />
+    color: '#f0863a',
+    body: (fill, stroke) => (
+      <path d="M48 10 C58 16 62 6 71 14 C78 20 90 18 85 33 C93 41 84 52 89 61 C91 76 76 73 71 84 C61 92 57 81 47 87 C37 93 33 80 23 83 C11 81 17 65 11 57 C5 47 16 39 13 29 C16 17 31 23 37 15 C41 9 42 15 48 10 Z" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
     ),
-    face: { cx: 49, cy: 50, spread: 14, eyeR: 8, lookY: -1 }, // surprised
+    face: { cx: 49, cy: 49, spread: 15, eyeR: 11, lookY: -1 },
     personality: 'surprised',
   },
   ghost: {
-    color: '#b8bcc8',
-    body: (c, s) => (
-      <path d="M50 14 C32 14 22 30 22 48 L22 84 L32 76 L40 84 L50 76 L60 84 L68 76 L78 84 L78 48 C78 30 68 14 50 14 Z" fill={c} stroke={s} strokeWidth="2.5" opacity="0.92" />
+    color: '#c2c6d2',
+    body: (fill, stroke) => (
+      <path d="M50 12 C31 12 21 29 21 48 L21 86 L31 77 L40 86 L50 77 L60 86 L69 77 L79 86 L79 48 C79 29 69 12 50 12 Z" fill={fill} stroke={stroke} strokeWidth="2" opacity="0.9" />
     ),
-    face: { cx: 50, cy: 46, spread: 13, eyeR: 7, lookY: 0 },
+    face: { cx: 50, cy: 46, spread: 14, eyeR: 9, lookY: 0 },
     personality: 'ghost',
   },
 };
 
-function darken(hex, amt = 0.78) {
+function toRGB(hex) {
   const n = parseInt(hex.slice(1), 16);
-  const r = Math.max(0, Math.floor(((n >> 16) & 255) * amt));
-  const g = Math.max(0, Math.floor(((n >> 8) & 255) * amt));
-  const b = Math.max(0, Math.floor((n & 255) * amt));
-  return `rgb(${r},${g},${b})`;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function lighten(hex, f) {
+  const [r, g, b] = toRGB(hex);
+  return `rgb(${Math.round(r + (255 - r) * f)},${Math.round(g + (255 - g) * f)},${Math.round(b + (255 - b) * f)})`;
+}
+function darken(hex, f) {
+  const [r, g, b] = toRGB(hex);
+  return `rgb(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)})`;
 }
 
-// Eyes with mood + personality.
-function Eyes({ face, mood, personality }) {
-  const { cx, cy, spread, eyeR, lookY } = face;
-  const lx = cx - spread;
-  const rx = cx + spread;
+// Big popping googly eye (white sphere + pupil + glint + soft socket shadow).
+function Eye({ x, y, r, look, mood, personality, gradId }) {
   const sad = mood === 'sad';
-  const excited = mood === 'excited';
-
-  // Squint / dots characters have smaller eyes.
-  const r = personality === 'dots' ? eyeR * 0.7 : eyeR;
-  const pupilR = Math.max(2, r * 0.5);
-  const pupilDy = sad ? r * 0.4 : lookY; // look down when sad
-
-  const eyeShapes = (x) => {
-    if (personality === 'squint' && !excited) {
-      // cheerful squint: upward arcs
-      return <path d={`M${x - r} ${cy} Q ${x} ${cy - r} ${x + r} ${cy}`} stroke="#1a1a1a" strokeWidth="2.6" fill="none" strokeLinecap="round" />;
-    }
-    if (personality === 'dots' && !excited) {
-      return <circle cx={x} cy={cy} r={pupilR + 1} fill="#1a1a1a" />;
-    }
-    return (
-      <g>
-        <ellipse cx={x} cy={cy} rx={r} ry={excited ? r * 1.15 : r} fill="#fff" stroke="#1a1a1a" strokeWidth="1.4" />
-        <circle cx={x} cy={cy + pupilDy} r={pupilR} fill="#1a1a1a" />
-        <circle cx={x - pupilR * 0.4} cy={cy + pupilDy - pupilR * 0.4} r={pupilR * 0.35} fill="#fff" />
-        {sad && <path d={`M${x - r} ${cy - r * 0.9} Q ${x} ${cy - r * 1.4} ${x + r} ${cy - r * 0.6}`} stroke="#1a1a1a" strokeWidth="2" fill="none" strokeLinecap="round" />}
-      </g>
-    );
-  };
-
-  // Eyebrows for personality.
-  const brows = () => {
-    if (excited) return null;
-    if (personality === 'angry') {
-      return (
-        <g stroke="#1a1a1a" strokeWidth="3" strokeLinecap="round">
-          <line x1={lx - r} y1={cy - r - 4} x2={lx + r} y2={cy - r + 2} />
-          <line x1={rx - r} y1={cy - r + 2} x2={rx + r} y2={cy - r - 4} />
-        </g>
-      );
-    }
-    if (personality === 'nervous') {
-      return (
-        <g stroke="#1a1a1a" strokeWidth="2.4" strokeLinecap="round">
-          <line x1={lx - r} y1={cy - r - 2} x2={lx + r} y2={cy - r - 5} />
-          <line x1={rx - r} y1={cy - r - 5} x2={rx + r} y2={cy - r - 2} />
-        </g>
-      );
-    }
-    return null;
-  };
-
+  const pupilR = r * 0.52;
+  const pdy = sad ? r * 0.45 : look;
   return (
     <g>
-      {eyeShapes(lx)}
-      {eyeShapes(rx)}
-      {brows()}
+      <ellipse cx={x} cy={y + r * 0.85} rx={r * 0.95} ry={r * 0.4} fill="rgba(0,0,0,0.18)" />
+      <circle cx={x} cy={y} r={r} fill={`url(#${gradId})`} stroke="rgba(0,0,0,0.25)" strokeWidth="0.8" />
+      <circle cx={x} cy={y + pdy} r={pupilR} fill="#15151c" />
+      <circle cx={x - pupilR * 0.35} cy={y + pdy - pupilR * 0.4} r={pupilR * 0.38} fill="#fff" />
+      {(personality === 'tired' || sad) && (
+        <path d={`M${x - r} ${y - r * 0.2} Q ${x} ${y - r * 0.9} ${x + r} ${y - r * 0.2}`} stroke="#15151c" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.85" />
+      )}
     </g>
   );
 }
 
-// Mouth with mood + personality.
-function Mouth({ face, mood, personality }) {
-  const { cx, cy } = face;
-  const my = cy + face.eyeR + 12;
-  if (mood === 'excited') {
-    return <path d={`M${cx - 13} ${my - 2} Q ${cx} ${my + 16} ${cx + 13} ${my - 2} Q ${cx} ${my + 4} ${cx - 13} ${my - 2} Z`} fill="#7a1f2b" stroke="#1a1a1a" strokeWidth="1.5" />;
+function Brows({ face, personality, mood }) {
+  if (mood === 'excited') return null;
+  const { cx, cy, spread, eyeR } = face;
+  const lx = cx - spread;
+  const rx = cx + spread;
+  const yy = cy - eyeR - 3;
+  if (personality === 'angry') {
+    return (
+      <g stroke="#15151c" strokeWidth="3.4" strokeLinecap="round">
+        <line x1={lx - eyeR} y1={yy - 4} x2={lx + eyeR} y2={yy + 3} />
+        <line x1={rx - eyeR} y1={yy + 3} x2={rx + eyeR} y2={yy - 4} />
+      </g>
+    );
   }
-  if (mood === 'sad') {
-    return <path d={`M${cx - 11} ${my + 6} Q ${cx} ${my - 6} ${cx + 11} ${my + 6}`} stroke="#1a1a1a" strokeWidth="3" fill="none" strokeLinecap="round" />;
+  if (personality === 'nervous') {
+    return (
+      <g stroke="#15151c" strokeWidth="2.6" strokeLinecap="round">
+        <line x1={lx - eyeR} y1={yy} x2={lx + eyeR} y2={yy - 5} />
+        <line x1={rx - eyeR} y1={yy - 5} x2={rx + eyeR} y2={yy} />
+      </g>
+    );
+  }
+  return null;
+}
+
+function Mouth({ face, mood, personality }) {
+  const { cx, cy, eyeR } = face;
+  const my = cy + eyeR + 13;
+  if (mood === 'excited' || personality === 'happy') {
+    // big open laughing mouth (dark interior + tongue)
+    return (
+      <g>
+        <path d={`M${cx - 16} ${my - 4} Q ${cx} ${my - 14} ${cx + 16} ${my - 4} Q ${cx + 12} ${my + 18} ${cx} ${my + 20} Q ${cx - 12} ${my + 18} ${cx - 16} ${my - 4} Z`} fill="#6e1326" stroke="#15151c" strokeWidth="2" />
+        <path d={`M${cx - 9} ${my + 10} Q ${cx} ${my + 24} ${cx + 9} ${my + 10} Z`} fill="#e8627a" />
+        <path d={`M${cx - 16} ${my - 4} Q ${cx} ${my + 2} ${cx + 16} ${my - 4}`} fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
+      </g>
+    );
   }
   if (personality === 'buckteeth') {
     return (
       <g>
-        <path d={`M${cx - 12} ${my - 2} Q ${cx} ${my + 10} ${cx + 12} ${my - 2}`} stroke="#1a1a1a" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        <rect x={cx - 6} y={my - 1} width="12" height="9" rx="2" fill="#fff" stroke="#1a1a1a" strokeWidth="1.2" />
-        <line x1={cx} y1={my - 1} x2={cx} y2={my + 8} stroke="#1a1a1a" strokeWidth="1" />
+        <path d={`M${cx - 14} ${my - 2} Q ${cx} ${my + 12} ${cx + 14} ${my - 2}`} stroke="#15151c" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        <rect x={cx - 7} y={my - 1} width="14" height="11" rx="2.5" fill="#fff" stroke="#15151c" strokeWidth="1.4" />
+        <line x1={cx} y1={my - 1} x2={cx} y2={my + 10} stroke="#15151c" strokeWidth="1.2" />
       </g>
     );
   }
+  if (mood === 'sad') {
+    return <path d={`M${cx - 13} ${my + 7} Q ${cx} ${my - 7} ${cx + 13} ${my + 7}`} stroke="#15151c" strokeWidth="3.2" fill="none" strokeLinecap="round" />;
+  }
   if (personality === 'tired') {
-    return <line x1={cx - 9} y1={my} x2={cx + 9} y2={my} stroke="#1a1a1a" strokeWidth="2.6" strokeLinecap="round" />;
+    return <line x1={cx - 10} y1={my} x2={cx + 10} y2={my} stroke="#15151c" strokeWidth="3" strokeLinecap="round" />;
   }
   if (personality === 'surprised') {
-    return <ellipse cx={cx} cy={my} rx="6" ry="8" fill="#7a1f2b" stroke="#1a1a1a" strokeWidth="1.6" />;
+    return <ellipse cx={cx} cy={my} rx="7" ry="9" fill="#6e1326" stroke="#15151c" strokeWidth="2" />;
   }
-  // default gentle smile
-  return <path d={`M${cx - 11} ${my - 2} Q ${cx} ${my + 9} ${cx + 11} ${my - 2}`} stroke="#1a1a1a" strokeWidth="2.6" fill="none" strokeLinecap="round" />;
+  return <path d={`M${cx - 13} ${my - 2} Q ${cx} ${my + 11} ${cx + 13} ${my - 2}`} stroke="#15151c" strokeWidth="3" fill="none" strokeLinecap="round" />;
 }
 
-// Framer Motion animation per mood.
 const moodVariants = {
-  idle: { y: [0, -3, 0, 3, 0], rotate: [0, 0.5, 0, -0.5, 0], transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } },
-  excited: { y: [0, -14, 0, -8, 0], rotate: [0, -8, 8, -4, 0], transition: { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } },
-  sad: { y: 4, rotate: -6, transition: { duration: 0.5 } },
+  idle: { y: [0, -3, 0, 3, 0], rotate: [0, 0.6, 0, -0.6, 0], transition: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' } },
+  excited: { y: [0, -16, 0, -9, 0], rotate: [0, -9, 9, -5, 0], scale: [1, 1.05, 1], transition: { duration: 0.7, repeat: Infinity, ease: 'easeInOut' } },
+  sad: { y: 5, rotate: -7, transition: { duration: 0.5 } },
 };
 
 /**
- * @param {string} type - droplet|brick|blob|crescent|pebble|wedge|nugget|splat|ghost
- * @param {string} mood - idle|excited|sad
- * @param {number} size - px
- * @param {boolean} animate - enable motion (default true)
+ * @param {string} type droplet|brick|blob|crescent|pebble|wedge|nugget|splat|ghost
+ * @param {string} mood idle|excited|sad
+ * @param {number} size px
+ * @param {boolean} animate enable motion
  */
 export default function BlobCharacter({ type = 'blob', mood = 'idle', size = 96, animate = true }) {
-  const id = useId().replace(/:/g, '');
+  const uid = useId().replace(/:/g, '');
   const cfg = CHAR[type] || CHAR.blob;
-  const stroke = darken(cfg.color, 0.7);
+  const c = cfg.color;
+  const stroke = darken(c, 0.5);
 
   return (
-    <motion.svg
-      width={size}
-      height={size}
-      viewBox="0 0 100 100"
-      variants={moodVariants}
-      animate={animate ? mood : false}
-      style={{ overflow: 'visible' }}
-    >
+    <motion.svg width={size} height={size} viewBox="0 0 100 104" variants={moodVariants} animate={animate ? mood : false} style={{ overflow: 'visible' }}>
       <defs>
-        <filter id={`clay-${id}`} x="-20%" y="-20%" width="140%" height="140%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="noise" />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" />
-        </filter>
-        <radialGradient id={`shine-${id}`} cx="35%" cy="28%" r="70%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
-          <stop offset="55%" stopColor="#ffffff" stopOpacity="0" />
+        <radialGradient id={`body-${uid}`} cx="36%" cy="26%" r="78%">
+          <stop offset="0%" stopColor={lighten(c, 0.5)} />
+          <stop offset="50%" stopColor={c} />
+          <stop offset="100%" stopColor={darken(c, 0.62)} />
         </radialGradient>
+        <radialGradient id={`eye-${uid}`} cx="38%" cy="32%" r="75%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="75%" stopColor="#f2f2f5" />
+          <stop offset="100%" stopColor="#d6d8e0" />
+        </radialGradient>
+        <radialGradient id={`gloss-${uid}`} cx="34%" cy="22%" r="42%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        <filter id={`clay-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" />
+        </filter>
       </defs>
 
-      {/* soft ground shadow */}
-      <ellipse cx="50" cy="93" rx="30" ry="6" fill="rgba(0,0,0,0.25)" />
+      {/* ground shadow */}
+      <ellipse cx="50" cy="97" rx="33" ry="6.5" fill="rgba(0,0,0,0.28)" />
 
-      {/* textured body + clay shine */}
-      <g filter={`url(#clay-${id})`}>
-        {cfg.body(cfg.color, stroke)}
-        {cfg.body('url(#shine-' + id + ')', 'transparent')}
+      {/* textured, shaded body + gloss highlight */}
+      <g filter={`url(#clay-${uid})`}>
+        {cfg.body(`url(#body-${uid})`, stroke)}
+        {cfg.body(`url(#gloss-${uid})`, 'transparent')}
       </g>
 
-      {/* crisp face on top (not displaced) */}
-      <Eyes face={cfg.face} mood={mood} personality={cfg.personality} />
+      {/* crisp face on top */}
+      <Brows face={cfg.face} personality={cfg.personality} mood={mood} />
+      <Eye x={cfg.face.cx - cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} />
+      <Eye x={cfg.face.cx + cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} />
       <Mouth face={cfg.face} mood={mood} personality={cfg.personality} />
     </motion.svg>
   );

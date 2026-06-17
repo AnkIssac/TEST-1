@@ -20,17 +20,23 @@ export default function CharacterAvatar({
     <div className="flex flex-col items-center gap-1">
       <BlobCharacter type={avatar} mood={mood} size={size} animate={animate} />
       {showName && name && (
-        <div
-          className="px-3 py-1 rounded-xl text-white text-center leading-tight shadow-md max-w-[140px] truncate"
-          style={{
-            background: '#1a2a6e',
-            border: `2px solid ${color}`,
-            fontFamily: fonts.display,
-            fontSize: Math.max(11, size * 0.16),
-          }}
-        >
-          <span className="truncate inline-block max-w-[120px] align-middle">{name}</span>
-          {audienceTag && <span className="ml-1 text-[10px] opacity-80">👥</span>}
+        <div className="relative -mt-1">
+          {/* 3D pillow nameplate with rounded end-cap nubs */}
+          <span className="absolute top-1/2 -left-2 -translate-y-1/2 w-4 h-4 rounded-full" style={{ background: '#152258', boxShadow: '0 2px 0 rgba(0,0,0,0.3)' }} />
+          <span className="absolute top-1/2 -right-2 -translate-y-1/2 w-4 h-4 rounded-full" style={{ background: '#152258', boxShadow: '0 2px 0 rgba(0,0,0,0.3)' }} />
+          <div
+            className="relative px-4 py-1.5 rounded-full text-white text-center leading-tight max-w-[150px] truncate"
+            style={{
+              background: 'linear-gradient(180deg,#2a3d8f,#16235e)',
+              boxShadow: '0 4px 0 rgba(0,0,0,0.3), inset 0 2px 3px rgba(255,255,255,0.25)',
+              fontFamily: fonts.display,
+              fontSize: Math.max(11, size * 0.16),
+              letterSpacing: '0.04em',
+            }}
+          >
+            <span className="truncate inline-block max-w-[120px] align-middle">{name}</span>
+            {audienceTag && <span className="ml-1 text-[10px] opacity-80">👥</span>}
+          </div>
         </div>
       )}
     </div>
