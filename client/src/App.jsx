@@ -1,13 +1,19 @@
 import React from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import { useGame } from './context/GameContext.jsx';
-import JoinScreen from './components/JoinScreen.jsx';
+import JoinScreen from './components/player/JoinScreen.jsx';
 import PlayerScreen from './components/PlayerScreen.jsx';
 import HostScreen from './components/HostScreen.jsx';
+import SwirlyBackground from './components/ui/SwirlyBackground.jsx';
+import { variants } from './gameTheme.js';
 
 function JoinRoute() {
   const navigate = useNavigate();
-  return <JoinScreen onJoined={() => navigate('/play')} />;
+  return (
+    <SwirlyBackground variant={variants.green}>
+      <JoinScreen onJoined={() => navigate('/play')} />
+    </SwirlyBackground>
+  );
 }
 
 // A tiny connection banner so users know if the socket dropped.

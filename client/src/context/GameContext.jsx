@@ -17,6 +17,7 @@ export function GameProvider({ children }) {
   const [players, setPlayers] = useState([]);
   const [timer, setTimer] = useState({ secondsRemaining: 0, total: 0 });
   const [voteCounts, setVoteCounts] = useState({}); // { promptId, counts }
+  const [revealImage, setRevealImage] = useState(null); // { promptId, imageUrl, skipped }
 
   // Player-only identity (the minimal client-side state we must keep).
   const [me, setMe] = useState(null); // { playerId, color, avatar, isAudience, roomCode }
@@ -47,6 +48,9 @@ export function GameProvider({ children }) {
       warnedRef.current = false;
       // Clear stale vote counts when leaving voting.
       if (state !== 'VOTING' && state !== 'REVEAL_VOTES') setVoteCounts({});
+      // Reveal image: seed from the payload mirror on entry, clear on exit.
+      if (state === 'REVEAL_VOTES') setRevealImage((p && p.image) || null);
+      else setRevealImage(null);
       // Sound hooks at key moments.
       if (state === 'REVEAL_VOTES' && p && p.results && p.results.anyQuiplash) {
         playSound('quiplash');
@@ -94,6 +98,9 @@ export function GameProvider({ children }) {
     function onKicked({ reason }) {
       setKicked({ reason });
     }
+    function onImageReady(img) {
+      setRevealImage(img || null);
+    }
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
@@ -108,6 +115,7 @@ export function GameProvider({ children }) {
     socket.on('host_attached', onRoomCreated);
     socket.on('game_ended', onGameEnded);
     socket.on('kicked', onKicked);
+    socket.on('image_ready', onImageReady);
 
     return () => {
       socket.off('connect', onConnect);
@@ -123,6 +131,7 @@ export function GameProvider({ children }) {
       socket.off('host_attached', onRoomCreated);
       socket.off('game_ended', onGameEnded);
       socket.off('kicked', onKicked);
+      socket.off('image_ready', onImageReady);
     };
   }, []);
 
@@ -158,6 +167,8 @@ export function GameProvider({ children }) {
     players,
     timer,
     voteCounts,
+    revealImage,
+    narratorQuip: (payload && payload.results && payload.results.narratorQuip) || null,
     me,
     myPrompts,
     joinError,

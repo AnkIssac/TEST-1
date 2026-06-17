@@ -1,12 +1,15 @@
 // index.js — Express + Socket.IO server.
 // Serves the built React client and runs all real-time game traffic.
 
+require('dotenv').config();
+
 const path = require('path');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 
 const gm = require('./gameManager');
+const imageGen = require('./imageGen');
 
 const app = express();
 const server = http.createServer(app);
@@ -22,8 +25,18 @@ const PORT = process.env.PORT || 3001;
 // HTTP routes
 // ---------------------------------------------------------------------------
 
+app.use(express.json());
+
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, rooms: gm.rooms.size });
+});
+
+// AI image generation. Reuses the same module the game uses internally, so the
+// route exists per spec while the game itself drives generation server-side.
+app.post('/api/generate-image', async (req, res) => {
+  const prompt = (req.body && req.body.prompt) || '';
+  const { imageUrl, skipped } = await imageGen.generateImage(prompt);
+  res.json({ imageUrl, skipped });
 });
 
 // Serve the built client (production). In dev, Vite serves the client itself.

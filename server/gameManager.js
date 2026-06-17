@@ -4,6 +4,8 @@
 
 const { standardPrompts, thriplashPrompts } = require('./prompts');
 const { filterProfanity } = require('./profanityFilter');
+const imageGen = require('./imageGen');
+const { pickQuip } = require('./narratorQuips');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -32,7 +34,8 @@ const COLORS = [
   { name: 'Pink', hex: '#ec4899' },
 ];
 
-const AVATARS = ['circle', 'triangle', 'square', 'star', 'diamond', 'hexagon', 'pentagon', 'heart'];
+// Clay character names, assigned to players IN JOIN ORDER (not shuffled).
+const AVATARS = ['droplet', 'brick', 'blob', 'crescent', 'pebble', 'wedge', 'nugget', 'splat'];
 
 const SAFETY_QUIPS = ['I dunno', 'Nothing', 'Your mom', 'Ask again later', '¯\\_(ツ)_/¯'];
 
@@ -164,6 +167,7 @@ function buildPublicPayload(room, extra = {}) {
           : null,
       submittedCount: countSubmitted(room),
       expectedCount: connectedActivePlayers(room).length,
+      submittedIds: getSubmittedIds(room),
     };
   }
 
@@ -182,6 +186,7 @@ function buildPublicPayload(room, extra = {}) {
 
   if (room.state === STATES.REVEAL_VOTES) {
     base.results = room.lastResults;
+    base.image = room.currentImage; // mirror for host-reattach / late join
   }
 
   if (room.state === STATES.SCOREBOARD || room.state === STATES.WINNER_SCREEN) {
@@ -209,7 +214,7 @@ function serializePrompt(room, prompt, reveal) {
     if (reveal) {
       out.authorName = author ? author.username : 'Unknown';
       out.authorColor = author ? author.color : '#888';
-      out.authorAvatar = author ? author.avatar : 'circle';
+      out.authorAvatar = author ? author.avatar : 'blob';
       out.votes = prompt.votes ? Object.values(prompt.votes).filter((v) => v === authorId).length : 0;
     }
     return out;
@@ -232,6 +237,23 @@ function countSubmitted(room) {
     const mine = room.roundPrompts.filter((pr) => pr.answererIds.includes(p.id));
     return mine.every((pr) => pr.answers[p.id]);
   }).length;
+}
+
+// Ids of active players who have finished submitting for the current phase
+// (used by the host screen to show per-character checkmarks).
+function getSubmittedIds(room) {
+  const players = activePlayers(room);
+  if (room.round === 3) {
+    const prompt = room.roundPrompts[room.thriAnswerIndex];
+    if (!prompt) return [];
+    return players.filter((p) => prompt.answers[p.id]).map((p) => p.id);
+  }
+  return players
+    .filter((p) => {
+      const mine = room.roundPrompts.filter((pr) => pr.answererIds.includes(p.id));
+      return mine.length > 0 && mine.every((pr) => pr.answers[p.id]);
+    })
+    .map((p) => p.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -310,6 +332,7 @@ function createRoom(hostSocketId) {
     currentPromptIndex: 0,
     thriAnswerIndex: 0,
     lastResults: null,
+    currentImage: null, // { promptId, imageUrl, skipped } for the active reveal
     winners: [],
     // timers
     timerInterval: null,
@@ -319,7 +342,6 @@ function createRoom(hostSocketId) {
     phaseTimeout: null,
     pendingAdvance: null,
     colorPool: shuffle(COLORS.map((_, i) => i)), // indices, shuffled for variety
-    avatarPool: shuffle(AVATARS.map((_, i) => i)),
   };
   rooms.set(code, room);
   return room;
@@ -336,13 +358,13 @@ function destroyRoom(room) {
 }
 
 function assignColorAvatar(room, index) {
-  // Cycle through the shuffled pools so the first 8 players each get a unique pair.
+  // Clay characters are assigned deterministically in join order; the color is
+  // a shuffled accent used on the player's name plate.
   const colorIdx = room.colorPool[index % room.colorPool.length];
-  const avatarIdx = room.avatarPool[index % room.avatarPool.length];
   return {
     color: COLORS[colorIdx].hex,
     colorName: COLORS[colorIdx].name,
-    avatar: AVATARS[avatarIdx],
+    avatar: AVATARS[index % AVATARS.length],
   };
 }
 
@@ -404,7 +426,7 @@ function joinGame(socket, { roomCode, username }) {
     connected: true,
     isAudience,
     ...(isAudience
-      ? { color: '#6b7280', colorName: 'Gray', avatar: 'audience' }
+      ? { color: '#6b7280', colorName: 'Gray', avatar: 'ghost' }
       : assignColorAvatar(room, index)),
   };
   room.players.set(player.id, player);
@@ -445,6 +467,11 @@ function beginRound(room) {
   room.currentPromptIndex = 0;
   room.thriAnswerIndex = 0;
   room.lastResults = null;
+  room.currentImage = null;
+  // Snapshot scores so the scoreboard can show points gained this round.
+  allPlayers(room).forEach((p) => {
+    p.roundStartScore = p.score;
+  });
   buildRoundPrompts(room);
   broadcastState(room);
   scheduleAdvance(room, ROUND_START_DELAY, () => beginAnswering(room));
@@ -618,6 +645,7 @@ function beginRevealPrompt(room) {
   const prompt = room.roundPrompts[room.currentPromptIndex];
   // Freeze a randomized display order for this prompt's answers.
   prompt.displayOrder = shuffle(Object.keys(prompt.answers));
+  room.currentImage = null; // clear any image from the previous prompt
   room.state = STATES.REVEAL_PROMPT;
   broadcastState(room);
   scheduleAdvance(room, REVEAL_PROMPT_DELAY, () => beginVoting(room));
@@ -716,15 +744,23 @@ function revealVotes(room) {
     const gotQuiplash = quiplashWinners.has(aid);
     if (gotQuiplash) points += QUIPLASH_BONUS;
     if (author) author.score += points;
+    // Voter clay avatars for this option (revealed only now, after voting).
+    const voters = Object.keys(prompt.votes)
+      .filter((vid) => prompt.votes[vid] === aid)
+      .map((vid) => {
+        const voter = room.players.get(vid);
+        return { avatar: voter ? voter.avatar : 'blob', color: voter ? voter.color : '#888' };
+      });
     return {
       optionId: aid,
       authorName: author ? author.username : 'Unknown',
       authorColor: author ? author.color : '#888',
-      authorAvatar: author ? author.avatar : 'circle',
+      authorAvatar: author ? author.avatar : 'blob',
       isAudience: author ? author.isAudience : false,
       text: filterProfanity(prompt.answers[aid].text),
       isSafety: prompt.answers[aid].isSafety,
       votes,
+      voters,
       percent: totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0,
       points,
       quiplash: gotQuiplash,
@@ -742,11 +778,45 @@ function revealVotes(room) {
     anyQuiplash: quiplashWinners.size > 0,
     isItAQuiplash,
     isThriplash: room.round === 3,
+    narratorQuip: pickQuip(),
   };
 
+  room.currentImage = null;
   room.state = STATES.REVEAL_VOTES;
   broadcastState(room);
+
+  // Kick off AI image generation — fire-and-forget so it NEVER blocks the game.
+  // The reveal renders immediately; the image pops in via image_ready when ready.
+  const revealPromptId = prompt.id;
+  const imgPrompt = buildImagePrompt(room.lastResults);
+  imageGen
+    .generateImage(imgPrompt)
+    .then(({ imageUrl, skipped }) => {
+      // Race guard: ignore if the room is gone or the host already advanced.
+      const cur = room.roundPrompts[room.currentPromptIndex];
+      if (!rooms.has(room.code) || !cur || cur.id !== revealPromptId) return;
+      if (room.state !== STATES.REVEAL_VOTES) return;
+      room.currentImage = { promptId: revealPromptId, imageUrl, skipped };
+      io.to(room.code).emit('image_ready', room.currentImage);
+    })
+    .catch(() => {
+      /* generateImage never rejects, but stay safe */
+    });
   // Wait for host_next to continue.
+}
+
+// Choose the description sent to the image generator for a reveal.
+function buildImagePrompt(results) {
+  if (!results || !results.breakdown || results.breakdown.length === 0) {
+    return results && results.promptText ? results.promptText : 'a chaotic party game';
+  }
+  if (results.totalVotes === 0) {
+    return filterProfanity(results.promptText || 'a chaotic party game');
+  }
+  if (results.isItAQuiplash && results.breakdown.length >= 2) {
+    return filterProfanity(`${results.breakdown[0].text} versus ${results.breakdown[1].text}`);
+  }
+  return filterProfanity(results.breakdown[0].text);
 }
 
 // ---------------------------------------------------------------------------
@@ -772,6 +842,7 @@ function buildScoreboard(room) {
       colorName: p.colorName,
       avatar: p.avatar,
       score: p.score,
+      roundPoints: p.score - (p.roundStartScore || 0),
       isAudience: p.isAudience,
       connected: p.connected,
       rank,
