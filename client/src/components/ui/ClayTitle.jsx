@@ -31,11 +31,11 @@ export default function ClayTitle({
 
   return (
     <motion.div
-      initial={{ scale: 0.4, opacity: 0, y: -20 }}
-      animate={{ scale: 1, opacity: 1, y: 0 }}
+      initial={{ scale: 0.4, opacity: 0, y: -20, rotateX: 35 }}
+      animate={{ scale: 1, opacity: 1, y: 0, rotateX: 12 }}
       transition={{ type: 'spring', stiffness: 220, damping: 13 }}
       className="flex justify-center items-end leading-none select-none"
-      style={{ fontFamily: fonts.heading, fontSize: size }}
+      style={{ fontFamily: fonts.heading, fontSize: size, transformPerspective: 700 }}
     >
       {letters.map((ch, i) => {
         const d = i - mid;

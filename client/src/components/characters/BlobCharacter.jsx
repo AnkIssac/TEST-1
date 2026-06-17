@@ -187,7 +187,7 @@ export default function BlobCharacter({ type = 'blob', mood = 'idle', size = 96,
   const stroke = darken(c, 0.5);
 
   return (
-    <motion.svg width={size} height={size} viewBox="0 0 100 104" variants={moodVariants} animate={animate ? mood : false} style={{ overflow: 'visible' }}>
+    <motion.svg width={size} height={size} viewBox="0 0 100 104" variants={moodVariants} animate={animate ? mood : false} style={{ overflow: 'visible', filter: 'drop-shadow(0 6px 5px rgba(0,0,0,0.32))' }}>
       <defs>
         <radialGradient id={`body-${uid}`} cx="36%" cy="26%" r="78%">
           <stop offset="0%" stopColor={lighten(c, 0.5)} />

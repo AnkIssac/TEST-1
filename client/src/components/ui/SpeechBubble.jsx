@@ -20,10 +20,11 @@ export default function SpeechBubble({
       {voters && <div className="flex flex-wrap justify-center gap-1 mb-2 min-h-[44px] items-end">{voters}</div>}
 
       <motion.div
-        initial={{ scale: 0, y: 24, rotate: -3 }}
-        animate={{ scale: 1, y: 0, rotate: 0 }}
+        initial={{ scale: 0, y: 24, rotate: -3, rotateX: 28 }}
+        animate={{ scale: 1, y: 0, rotate: 0, rotateX: 8 }}
         transition={{ type: 'spring', stiffness: 240, damping: 14, delay: popDelay }}
         className="relative w-full"
+        style={{ transformPerspective: 1000 }}
       >
         {/* side wing nubs */}
         <div className="absolute top-1/2 -left-3 -translate-y-1/2 w-7 h-12 rounded-full" style={{ background: 'linear-gradient(180deg,#f7eddc,#dcccae)', boxShadow: '0 4px 0 rgba(0,0,0,0.2)' }} />

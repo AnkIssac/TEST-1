@@ -119,6 +119,26 @@ const standardPrompts = [
   'A holiday tradition that needs to stop: ___',
   'What the GPS really means by "recalculating": ___',
   'The worst thing to find in a hotel minibar: ___',
+  "The real reason your ex hasn't texted back: ___",
+  'The title of your villain origin story: ___',
+  'What the barista actually wrote on your cup: ___',
+  'A terrible thing to be weirdly enthusiastic about: ___',
+  'What your search history would reveal at the worst moment: ___',
+  'A snack you would only eat if nobody was watching: ___',
+  'The worst superpower to discover mid-job-interview: ___',
+  "A band name that guarantees they'll never be famous: ___",
+  'What the cat knocked off the table this time: ___',
+  'The most embarrassing reason to call out of work: ___',
+  'A new dictionary entry that ruins everything: ___',
+  'The worst thing to be optimistic about: ___',
+  'A truly unforgivable pizza topping: ___',
+  'What the smoke alarm is judging you for: ___',
+  "The real reason aliens haven't visited yet: ___",
+  'A terrible name for a support group: ___',
+  'What you whisper to your food before eating it: ___',
+  'The worst possible thing to say to your GPS: ___',
+  'A childhood toy that was secretly evil: ___',
+  'The least helpful thing to yell in an emergency: ___',
 ];
 
 const thriplashPrompts = [
@@ -154,6 +174,12 @@ const thriplashPrompts = [
   "Name something that should require a permit but doesn't",
   'Invent the worst possible amusement park',
   'Name the strangest reason to get sent to the principal’s office',
+  'Name the worst superpower to give a toddler',
+  'Invent a reality show that should never be greenlit',
+  'Name a terrible thing to be remembered for',
+  'Invent the most useless superhero team',
+  'Name something that would make a truly regrettable tattoo',
+  'Name the worst possible thing to suddenly gain sentience',
 ];
 
 module.exports = { standardPrompts, thriplashPrompts };

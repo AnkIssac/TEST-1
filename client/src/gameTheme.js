@@ -3,8 +3,8 @@
 // SwirlyBackground read themeFor(gameState, round) to stay consistent.
 
 export const fonts = {
-  heading: "'Lilita One', system-ui, sans-serif", // titles, round labels
-  display: "'Fredoka One', system-ui, sans-serif", // names, scores, UI labels
+  heading: "'Luckiest Guy', 'Lilita One', system-ui, sans-serif", // titles, round labels
+  display: "'Chewy', 'Fredoka One', system-ui, sans-serif", // names, scores, UI labels
   body: "'Nunito', system-ui, sans-serif", // prompts, answers, body
 };
 

@@ -20,7 +20,22 @@ export default function SwirlyBackground({ variant, children, className = '' }) 
 
   return (
     <div className={`relative min-h-screen w-full overflow-hidden ${className}`} style={base}>
-      {/* Rotating pattern layer */}
+      {/* Far parallax layer — larger, slower, dim, counter-rotating for depth */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-1/2"
+        style={{
+          width: '300vmax',
+          height: '300vmax',
+          transform: 'translate(-50%, -50%)',
+          transformOrigin: 'center center',
+          animation: reduce ? 'none' : 'swirl-rotate 110s linear infinite reverse',
+          opacity: 0.28,
+          filter: 'blur(2px)',
+        }}
+      >
+        <Pattern v={v} />
+      </div>
+      {/* Near rotating pattern layer */}
       <div
         className="pointer-events-none absolute left-1/2 top-1/2"
         style={{
@@ -34,10 +49,15 @@ export default function SwirlyBackground({ variant, children, className = '' }) 
       >
         <Pattern v={v} />
       </div>
+      {/* Center depth glow */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `radial-gradient(circle at 50% 42%, ${v.swirl2}44 0%, transparent 38%)` }}
+      />
       {/* Vignette for depth */}
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'radial-gradient(circle at center, transparent 45%, rgba(0,0,0,0.45) 100%)' }}
+        style={{ background: 'radial-gradient(circle at center, transparent 42%, rgba(0,0,0,0.5) 100%)' }}
       />
       <div className="relative z-10">{children}</div>
     </div>

@@ -18,8 +18,8 @@ export default {
         },
       },
       fontFamily: {
-        heading: ['Lilita One', 'system-ui', 'sans-serif'],
-        display: ['Fredoka One', 'Lilita One', 'system-ui', 'sans-serif'],
+        heading: ['Luckiest Guy', 'Lilita One', 'system-ui', 'sans-serif'],
+        display: ['Chewy', 'Fredoka One', 'Lilita One', 'system-ui', 'sans-serif'],
         body: ['Nunito', 'system-ui', 'Avenir', 'Helvetica', 'Arial', 'sans-serif'],
       },
     },
