@@ -477,8 +477,18 @@ function beginRound(room) {
   scheduleAdvance(room, ROUND_START_DELAY, () => beginAnswering(room));
 }
 
+// Draw `count` prompts that have not been used yet this game. room.usedPrompts
+// persists across rounds, so a prompt never repeats within a game. The bank is
+// large enough that this never recycles within the first several rounds (well
+// beyond the 5-round no-repeat requirement); only if a pool is fully exhausted
+// do we recycle — and only that pool's history, so the other pool's streak is
+// preserved and a prompt still never repeats within a single round.
 function drawPrompts(room, source, count) {
-  const available = source.filter((p) => !room.usedPrompts.has(p));
+  let available = source.filter((p) => !room.usedPrompts.has(p));
+  if (available.length < count) {
+    source.forEach((p) => room.usedPrompts.delete(p));
+    available = source.slice();
+  }
   const chosen = shuffle(available).slice(0, count);
   chosen.forEach((p) => room.usedPrompts.add(p));
   return chosen;
