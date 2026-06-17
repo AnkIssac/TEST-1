@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1a0533" />
+    <title>QUIPLASH</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Boogaloo&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ------------------------------------------------------------------ */
+      /* Keyframe animations Tailwind can't express cleanly. Kept in one     */
+      /* place per project requirements (no separate custom CSS files).      */
+      /* ------------------------------------------------------------------ */
+
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: #1a0533;
+        overscroll-behavior: none;
+      }
+
+      /* QUIPLASH! full-screen flash + giant gold text */
+      @keyframes quiplash-flash {
+        0% {
+          opacity: 0;
+          transform: scale(0.4) rotate(-8deg);
+        }
+        15% {
+          opacity: 1;
+          transform: scale(1.25) rotate(3deg);
+        }
+        30% {
+          transform: scale(1) rotate(-2deg);
+        }
+        45% {
+          transform: scale(1.08) rotate(1deg);
+        }
+        80% {
+          opacity: 1;
+          transform: scale(1) rotate(0deg);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(1.3);
+        }
+      }
+      .animate-quiplash {
+        animation: quiplash-flash 2.6s ease-in-out forwards;
+      }
+
+      @keyframes flash-bg {
+        0% { background: rgba(255, 210, 63, 0); }
+        15% { background: rgba(255, 210, 63, 0.35); }
+        100% { background: rgba(255, 210, 63, 0); }
+      }
+      .animate-flash-bg {
+        animation: flash-bg 2.6s ease-out forwards;
+      }
+
+      /* Star burst — each ray rotates out from center */
+      @keyframes starburst {
+        0% { transform: rotate(var(--rot)) translateY(0) scale(0.2); opacity: 0; }
+        25% { opacity: 1; }
+        100% { transform: rotate(var(--rot)) translateY(-46vh) scale(1.1); opacity: 0; }
+      }
+      .starburst-ray {
+        animation: starburst 2.2s ease-out forwards;
+      }
+
+      /* Confetti falling for the winner screen */
+      @keyframes confetti-fall {
+        0% { transform: translateY(-12vh) rotate(0deg); opacity: 1; }
+        100% { transform: translateY(110vh) rotate(720deg); opacity: 1; }
+      }
+      .confetti-piece {
+        position: absolute;
+        top: 0;
+        width: 12px;
+        height: 18px;
+        will-change: transform;
+        animation-name: confetti-fall;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+      }
+
+      /* Circular timer ring stroke is handled inline via stroke-dashoffset, but
+         we add a subtle pulse when time is low. */
+      @keyframes ring-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.06); }
+      }
+      .ring-pulse {
+        animation: ring-pulse 0.8s ease-in-out infinite;
+      }
+
+      /* Voting bar fill grows from 0 to its width (width set inline) */
+      @keyframes bar-grow {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+      }
+      .animate-bar {
+        transform-origin: left center;
+        animation: bar-grow 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      /* Scoreboard rows slide in from the left, staggered via inline delay */
+      @keyframes slide-in-left {
+        from { opacity: 0; transform: translateX(-60px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
+      .animate-slide-in {
+        opacity: 0;
+        animation: slide-in-left 0.5s ease-out forwards;
+      }
+
+      /* Tap confirmation pop for selected vote button */
+      @keyframes pop {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+      }
+      .animate-pop {
+        animation: pop 0.35s ease-out;
+      }
+
+      /* Gentle floating for lobby */
+      @keyframes float-y {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-8px); }
+      }
+      .animate-float {
+        animation: float-y 3s ease-in-out infinite;
+      }
+
+      /* Spinner */
+      @keyframes spin360 {
+        to { transform: rotate(360deg); }
+      }
+      .animate-spin360 {
+        animation: spin360 1s linear infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

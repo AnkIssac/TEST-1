@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The full dark gradient background used across host & player screens. */
+.quip-gradient {
+  background: linear-gradient(160deg, #1a0533 0%, #2d0a6e 100%);
+}
+
+/* Hide scrollbars on the mobile voting list while keeping it scrollable. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
