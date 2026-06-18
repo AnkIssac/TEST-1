@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useGame } from '../../context/GameContext.jsx';
 import ClayButton from '../ui/ClayButton.jsx';
 import ClayTitle from '../ui/ClayTitle.jsx';
 import { fonts } from '../../gameTheme.js';
 
 const MAX_USERNAME = 16;
+const REJOIN_WINDOW = 3 * 60 * 60 * 1000; // 3 hours
 
 export default function JoinScreen({ onJoined }) {
   const { actions, joinError, me } = useGame();
+  const [searchParams] = useSearchParams();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const bootRef = useRef(false);
 
   useEffect(() => {
     if (me && me.playerId) onJoined?.();
@@ -18,6 +22,25 @@ export default function JoinScreen({ onJoined }) {
   useEffect(() => {
     if (joinError) setSubmitting(false);
   }, [joinError]);
+
+  // Bootstrap: a QR scan (?room=CODE) pre-fills the code; otherwise a recent
+  // saved session auto-rejoins after a page refresh. Saved name pre-fills too.
+  useEffect(() => {
+    if (bootRef.current) return;
+    bootRef.current = true;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('ql_player') || 'null'); } catch (e) { saved = null; }
+    const qrRoom = (searchParams.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (saved && saved.username) setName(saved.username);
+    if (qrRoom) {
+      setCode(qrRoom);
+    } else if (saved && saved.roomCode && saved.username && Date.now() - (saved.ts || 0) < REJOIN_WINDOW) {
+      // Resume the previous game (e.g. accidental refresh / phone locked).
+      setCode(saved.roomCode);
+      setSubmitting(true);
+      actions.joinGame(saved.roomCode, saved.username);
+    }
+  }, [searchParams, actions]);
 
   function handleJoin(e) {
     e.preventDefault();

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext.jsx';
@@ -14,6 +14,7 @@ import ResultsReaction from './player/ResultsReaction.jsx';
 import PlayerScoreboard from './player/PlayerScoreboard.jsx';
 import EmojiBar from './player/EmojiBar.jsx';
 import WinnerScreen from './WinnerScreen.jsx'; // player winner view (confetti / rank)
+import { getSoundEnabled, setSoundEnabled } from '../utils/sound.js';
 
 function PlayerBody({ gameState, payload, me }) {
   switch (gameState) {
@@ -132,6 +133,12 @@ export default function PlayerScreen() {
 }
 
 function TopBar({ me, onLeave }) {
+  const [soundOn, setSoundOn] = useState(getSoundEnabled());
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundEnabled(next);
+    setSoundOn(next);
+  };
   return (
     <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
       <div className="flex items-center gap-2">
@@ -142,6 +149,14 @@ function TopBar({ me, onLeave }) {
         <div className="text-white/50 text-sm" style={{ fontFamily: fonts.body }}>
           Room <span className="text-white tracking-widest" style={{ fontFamily: fonts.display }}>{me.roomCode}</span>
         </div>
+        <button
+          onClick={toggleSound}
+          aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
+          className="text-lg leading-none px-2 py-1 rounded-md"
+          style={{ background: 'rgba(255,255,255,0.06)' }}
+        >
+          {soundOn ? '🔊' : '🔇'}
+        </button>
         <button
           onClick={onLeave}
           aria-label="Leave game"

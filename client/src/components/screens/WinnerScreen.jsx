@@ -38,6 +38,7 @@ export default function WinnerScreen() {
   const { payload, hostRoomCode, actions } = useGame();
   const winners = payload.winners || [];
   const board = payload.scoreboard || [];
+  const awards = payload.awards || [];
   const roomCode = hostRoomCode || payload.roomCode;
 
   return (
@@ -102,6 +103,35 @@ export default function WinnerScreen() {
           ))}
         </div>
       </div>
+
+      {/* Fun end-game superlatives */}
+      {awards.length > 0 && (
+        <div className="w-full max-w-3xl mt-12">
+          <h3 className="text-center text-white mb-4" style={{ fontFamily: fonts.heading, fontSize: '2rem', textShadow: '2px 2px 0 #000' }}>
+            AWARDS
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {awards.map((a, i) => (
+              <motion.div
+                key={a.title}
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 1.0 + i * 0.15 }}
+                className="flex items-center gap-3 rounded-2xl px-4 py-3"
+                style={{ background: 'rgba(255,255,255,0.08)', border: '2px solid rgba(255,255,255,0.12)' }}
+              >
+                <span className="text-4xl">{a.emoji}</span>
+                <BlobCharacter type={a.avatar} size={44} animate={false} />
+                <div className="min-w-0 text-left flex-1">
+                  <div className="text-quipgold truncate" style={{ fontFamily: fonts.heading, fontSize: '1.2rem' }}>{a.title}</div>
+                  <div className="text-white truncate" style={{ fontFamily: fonts.display }}>{a.username}</div>
+                  <div className="text-white/50 text-sm" style={{ fontFamily: fonts.body }}>{a.detail}</div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <motion.div
         initial={{ scale: 0, opacity: 0 }}

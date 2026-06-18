@@ -212,6 +212,7 @@ function buildPublicPayload(room, extra = {}) {
 
   if (room.state === STATES.WINNER_SCREEN) {
     base.winners = room.winners;
+    base.awards = room.awards || [];
   }
 
   return Object.assign(base, extra);
@@ -467,6 +468,7 @@ function joinGame(socket, { roomCode, username }) {
     score: 0,
     connected: true,
     isAudience,
+    stats: { votes: 0, quiplashes: 0, wins: 0, zeros: 0, best: 0 }, // for end-game awards
     ...(isAudience
       ? { color: '#6b7280', colorName: 'Gray', avatar: 'ghost' }
       : assignColorAvatar(room, index)),
@@ -500,6 +502,10 @@ function startGame(socket, { roomCode }) {
   if (room.state !== STATES.LOBBY) return;
   if (activePlayers(room).length < MIN_PLAYERS) return;
   room.round = 0;
+  // Fresh game: clear award stats for everyone.
+  room.players.forEach((p) => {
+    p.stats = { votes: 0, quiplashes: 0, wins: 0, zeros: 0, best: 0 };
+  });
   beginRound(room);
 }
 
@@ -833,6 +839,19 @@ function revealVotes(room) {
   // Sort breakdown by votes desc for display.
   breakdown.sort((x, y) => y.votes - x.votes);
 
+  // Accumulate per-player award stats.
+  const maxV = breakdown.length ? breakdown[0].votes : 0;
+  breakdown.forEach((b) => {
+    const pl = room.players.get(b.optionId);
+    if (!pl) return;
+    if (!pl.stats) pl.stats = { votes: 0, quiplashes: 0, wins: 0, zeros: 0, best: 0 };
+    pl.stats.votes += b.votes;
+    if (b.quiplash) pl.stats.quiplashes += 1;
+    if (b.votes === maxV && b.votes > 0) pl.stats.wins += 1;
+    if (b.votes === 0) pl.stats.zeros += 1;
+    pl.stats.best = Math.max(pl.stats.best, b.votes);
+  });
+
   room.lastResults = {
     promptId: prompt.id,
     promptText: prompt.text,
@@ -955,7 +974,40 @@ function showWinner(room) {
       avatar: p.avatar,
       score: p.score,
     }));
+  room.awards = computeAwards(room);
   broadcastState(room);
+}
+
+// Fun end-game superlatives based on accumulated per-player stats.
+function computeAwards(room) {
+  const players = activePlayers(room);
+  const out = [];
+  const topBy = (metric) => {
+    let best = null;
+    players.forEach((p) => {
+      const v = (p.stats && p.stats[metric]) || 0;
+      if (v > 0 && (!best || v > ((best.stats && best.stats[metric]) || 0))) best = p;
+    });
+    return best;
+  };
+  const card = (p, emoji, title, detail) => ({
+    emoji,
+    title,
+    detail,
+    playerId: p.id,
+    username: p.username,
+    avatar: p.avatar,
+    color: p.color,
+  });
+  const fav = topBy('votes');
+  if (fav) out.push(card(fav, '🔥', 'Crowd Favorite', `${fav.stats.votes} total votes`));
+  const ql = topBy('quiplashes');
+  if (ql) out.push(card(ql, '⚡', 'Quiplash Machine', `${ql.stats.quiplashes} Quiplash${ql.stats.quiplashes > 1 ? 'es' : ''}`));
+  const sharp = topBy('wins');
+  if (sharp) out.push(card(sharp, '🎯', 'Sharpshooter', `${sharp.stats.wins} prompt${sharp.stats.wins > 1 ? 's' : ''} won`));
+  const brave = topBy('zeros');
+  if (brave) out.push(card(brave, '🙈', 'Swing & a Miss', `${brave.stats.zeros} shutout${brave.stats.zeros > 1 ? 's' : ''}`));
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -1074,9 +1126,11 @@ function hostPlayAgain(socket, { roomCode }) {
   room.lastResults = null;
   room.currentImage = null;
   room.winners = [];
+  room.awards = [];
   room.players.forEach((p) => {
     p.score = 0;
     p.roundStartScore = 0;
+    p.stats = { votes: 0, quiplashes: 0, wins: 0, zeros: 0, best: 0 };
   });
   emitPlayers(room);
   broadcastState(room);

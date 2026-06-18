@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
 import { useGame } from '../../context/GameContext.jsx';
 import { Character3DSceneLazy } from '../characters/Character3DLazy.jsx';
 import ClayButton from '../ui/ClayButton.jsx';
@@ -12,6 +13,9 @@ export default function LobbyScreen() {
   const active = players.filter((p) => !p.isAudience);
   const audience = players.filter((p) => p.isAudience);
   const canStart = active.length >= (payload.minPlayers || 3);
+  // Players can scan this to land on the join page with the code pre-filled.
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const joinUrl = `${origin}/?room=${roomCode}`;
 
   return (
     <div className="flex flex-col items-center text-center px-6 pt-4 pb-32">
@@ -21,17 +25,29 @@ export default function LobbyScreen() {
       <p className="text-white text-2xl mt-4" style={{ fontFamily: fonts.body, fontWeight: 800 }}>
         Join at <span style={{ color: '#ffd23f' }}>ankgames.tv</span> with code:
       </p>
-      <div
-        className="mt-3 mb-8 px-8 py-3 rounded-2xl text-white tracking-[0.35em]"
-        style={{
-          fontFamily: fonts.display,
-          fontSize: 'clamp(2.5rem, 7vw, 5rem)',
-          background: '#1a1a2e',
-          border: '3px solid rgba(255,255,255,0.4)',
-          boxShadow: '0 0 35px rgba(255,210,63,0.6)',
-        }}
-      >
-        {roomCode}
+      <div className="mt-3 mb-8 flex items-center justify-center gap-6 flex-wrap">
+        <div
+          className="px-8 py-3 rounded-2xl text-white tracking-[0.35em]"
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 'clamp(2.5rem, 7vw, 5rem)',
+            background: '#1a1a2e',
+            border: '3px solid rgba(255,255,255,0.4)',
+            boxShadow: '0 0 35px rgba(255,210,63,0.6)',
+          }}
+        >
+          {roomCode}
+        </div>
+        {roomCode && roomCode !== '----' && (
+          <div className="flex flex-col items-center">
+            <div className="rounded-2xl bg-white p-2" style={{ boxShadow: '0 6px 0 rgba(0,0,0,0.3)' }}>
+              <QRCodeSVG value={joinUrl} size={120} level="M" includeMargin={false} />
+            </div>
+            <span className="text-white/70 text-sm mt-1" style={{ fontFamily: fonts.display }}>
+              Scan to join
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Joined players shown as real 3D clay characters in one shared canvas */}

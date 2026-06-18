@@ -109,9 +109,13 @@ export function GameProvider({ children }) {
     }
     function onGameEnded({ reason }) {
       setEnded({ reason });
+      sessionRef.current = null;
+      try { localStorage.removeItem('ql_player'); } catch (e) {}
     }
     function onKicked({ reason }) {
       setKicked({ reason });
+      sessionRef.current = null;
+      try { localStorage.removeItem('ql_player'); } catch (e) {}
     }
     function onImageReady(img) {
       setRevealImage(img || null);
@@ -163,6 +167,8 @@ export function GameProvider({ children }) {
       const code = (roomCode || '').toUpperCase();
       leftRef.current = false;
       sessionRef.current = { roomCode: code, username }; // enable auto-rejoin on reconnect
+      // Persist so a full page reload (mobile refresh / accidental close) can rejoin.
+      try { localStorage.setItem('ql_player', JSON.stringify({ roomCode: code, username, ts: Date.now() })); } catch (e) {}
       socket.emit('join_game', { roomCode: code, username });
     },
     // Cleanly leave: stop auto-rejoin and reset all player-side state so the
@@ -170,6 +176,7 @@ export function GameProvider({ children }) {
     leaveGame: () => {
       leftRef.current = true;
       sessionRef.current = null;
+      try { localStorage.removeItem('ql_player'); } catch (e) {}
       setMe(null);
       setEnded(null);
       setKicked(null);

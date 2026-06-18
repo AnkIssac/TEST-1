@@ -6,7 +6,13 @@
 
 let audioCtx = null;
 let master = null;
-let enabled = true;
+let enabled = (() => {
+  try {
+    return localStorage.getItem('ql_muted') !== '1';
+  } catch (e) {
+    return true;
+  }
+})();
 
 function getCtx() {
   if (typeof window === 'undefined') return null;
@@ -174,6 +180,16 @@ export function playSound(name) {
 
 export function setSoundEnabled(v) {
   enabled = !!v;
+  try {
+    localStorage.setItem('ql_muted', enabled ? '0' : '1');
+  } catch (e) {
+    /* ignore */
+  }
+  if (!enabled) stopMusic();
+}
+
+export function getSoundEnabled() {
+  return enabled;
 }
 
 // ---- Background music: a slow, soft looping chord pad ----
