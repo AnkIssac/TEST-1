@@ -94,6 +94,11 @@ io.on('connection', (socket) => {
   socket.on('host_skip', (data) => gm.hostSkip(socket, data || {}));
   socket.on('host_kick', (data) => gm.hostKick(socket, data || {}));
   socket.on('host_end', (data) => gm.hostEnd(socket, data || {}));
+  socket.on('host_settings', (data) => gm.updateSettings(socket, data || {}));
+  socket.on('host_play_again', (data) => gm.hostPlayAgain(socket, data || {}));
+
+  // Player/audience emoji reactions (float on the host screen).
+  socket.on('emoji_reaction', (data) => gm.emojiReaction(socket, data || {}));
 
   socket.on('disconnect', () => gm.handleDisconnect(socket));
 });

@@ -176,6 +176,59 @@ export function setSoundEnabled(v) {
   enabled = !!v;
 }
 
+// ---- Background music: a slow, soft looping chord pad ----
+let musicTimer = null;
+let musicGain = null;
+let chordIdx = 0;
+const CHORDS = [
+  [261.63, 329.63, 392.0, 493.88], // Cmaj7
+  [220.0, 261.63, 329.63, 392.0], // Am7
+  [174.61, 220.0, 261.63, 349.23], // Fmaj7
+  [196.0, 246.94, 293.66, 392.0], // G
+];
+
+function playChord(ctx) {
+  const t = ctx.currentTime;
+  CHORDS[chordIdx].forEach((f) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.7);
+    osc.connect(g);
+    g.connect(musicGain);
+    osc.start(t);
+    osc.stop(t + 3.9);
+  });
+  chordIdx = (chordIdx + 1) % CHORDS.length;
+}
+
+export function startMusic() {
+  const ctx = getCtx();
+  if (!ctx || musicTimer) return;
+  if (!musicGain) {
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.6;
+    musicGain.connect(master);
+  }
+  chordIdx = 0;
+  playChord(ctx);
+  musicTimer = setInterval(() => playChord(ctx), 3700);
+}
+
+export function stopMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+export function isMusicOn() {
+  return !!musicTimer;
+}
+
 // Call once on the first user gesture so mobile browsers allow audio later.
 export function primeAudio() {
   getCtx();

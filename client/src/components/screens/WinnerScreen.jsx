@@ -4,6 +4,7 @@ import { useGame } from '../../context/GameContext.jsx';
 import BlobCharacter from '../characters/BlobCharacter.jsx';
 import Character3D from '../characters/Character3DLazy.jsx';
 import ConfettiCanvas from '../ui/ConfettiCanvas.jsx';
+import ClayButton from '../ui/ClayButton.jsx';
 import { fonts } from '../../gameTheme.js';
 
 const clayShadow = '3px 3px 0 #000, 6px 6px 0 rgba(0,0,0,0.35)';
@@ -34,9 +35,10 @@ function Crown({ size = 70 }) {
 }
 
 export default function WinnerScreen() {
-  const { payload } = useGame();
+  const { payload, hostRoomCode, actions } = useGame();
   const winners = payload.winners || [];
   const board = payload.scoreboard || [];
+  const roomCode = hostRoomCode || payload.roomCode;
 
   return (
     <div className="relative flex flex-col items-center px-6 pt-2 pb-20 w-full">
@@ -100,6 +102,20 @@ export default function WinnerScreen() {
           ))}
         </div>
       </div>
+
+      <motion.div
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 1.2, type: 'spring', stiffness: 300, damping: 14 }}
+        className="mt-10"
+      >
+        <ClayButton size="lg" variant="primary" onClick={() => actions.hostPlayAgain(roomCode)}>
+          PLAY AGAIN
+        </ClayButton>
+        <p className="text-white/50 text-sm mt-2 text-center" style={{ fontFamily: fonts.body }}>
+          Same players — fresh questions (no repeats)
+        </p>
+      </motion.div>
     </div>
   );
 }

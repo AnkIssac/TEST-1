@@ -12,6 +12,7 @@ import AnswerInput from './player/AnswerInput.jsx';
 import VotingPanel from './player/VotingPanel.jsx';
 import ResultsReaction from './player/ResultsReaction.jsx';
 import PlayerScoreboard from './player/PlayerScoreboard.jsx';
+import EmojiBar from './player/EmojiBar.jsx';
 import WinnerScreen from './WinnerScreen.jsx'; // player winner view (confetti / rank)
 
 function PlayerBody({ gameState, payload, me }) {
@@ -108,6 +109,11 @@ export default function PlayerScreen() {
             </motion.div>
           </AnimatePresence>
         </div>
+        {['REVEAL_PROMPT', 'VOTING', 'REVEAL_VOTES', 'SCOREBOARD', 'WINNER_SCREEN'].includes(gameState) && (
+          <div className="sticky bottom-0" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.45), transparent)' }}>
+            <EmojiBar />
+          </div>
+        )}
       </div>
     </SwirlyBackground>
   );

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 // ---------------------------------------------------------------------------
@@ -92,10 +92,14 @@ function darken(hex, f) {
 }
 
 // Big popping googly eye (white sphere + pupil + glint + soft socket shadow).
-function Eye({ x, y, r, look, mood, personality, gradId }) {
+function Eye({ x, y, r, look, mood, personality, gradId, blink }) {
   const sad = mood === 'sad';
   const pupilR = r * 0.52;
   const pdy = sad ? r * 0.45 : look;
+  if (blink) {
+    // closed eye: a quick happy curved line
+    return <path d={`M${x - r} ${y} Q ${x} ${y + r * 0.5} ${x + r} ${y}`} stroke="#15151c" strokeWidth="2.6" fill="none" strokeLinecap="round" />;
+  }
   return (
     <g>
       <ellipse cx={x} cy={y + r * 0.85} rx={r * 0.95} ry={r * 0.4} fill="rgba(0,0,0,0.18)" />
@@ -186,6 +190,27 @@ export default function BlobCharacter({ type = 'blob', mood = 'idle', size = 96,
   const c = cfg.color;
   const stroke = darken(c, 0.5);
 
+  // Occasional blink brings the characters to life (only when animated).
+  const [blink, setBlink] = useState(false);
+  useEffect(() => {
+    if (!animate) return undefined;
+    let mounted = true;
+    let t;
+    const loop = () => {
+      t = setTimeout(() => {
+        if (!mounted) return;
+        setBlink(true);
+        setTimeout(() => mounted && setBlink(false), 130);
+        loop();
+      }, 2200 + Math.random() * 3600);
+    };
+    loop();
+    return () => {
+      mounted = false;
+      clearTimeout(t);
+    };
+  }, [animate]);
+
   return (
     <motion.svg width={size} height={size} viewBox="0 0 100 104" variants={moodVariants} animate={animate ? mood : false} style={{ overflow: 'visible', filter: 'drop-shadow(0 6px 5px rgba(0,0,0,0.32))' }}>
       <defs>
@@ -220,8 +245,8 @@ export default function BlobCharacter({ type = 'blob', mood = 'idle', size = 96,
 
       {/* crisp face on top */}
       <Brows face={cfg.face} personality={cfg.personality} mood={mood} />
-      <Eye x={cfg.face.cx - cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} />
-      <Eye x={cfg.face.cx + cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} />
+      <Eye x={cfg.face.cx - cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} blink={blink} />
+      <Eye x={cfg.face.cx + cfg.face.spread} y={cfg.face.cy} r={cfg.face.eyeR} look={cfg.face.lookY} mood={mood} personality={cfg.personality} gradId={`eye-${uid}`} blink={blink} />
       <Mouth face={cfg.face} mood={mood} personality={cfg.personality} />
     </motion.svg>
   );

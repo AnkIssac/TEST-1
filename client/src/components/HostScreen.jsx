@@ -5,7 +5,9 @@ import { themeFor, fonts } from '../gameTheme.js';
 import SwirlyBackground from './ui/SwirlyBackground.jsx';
 import RoomCodeBadge from './ui/RoomCodeBadge.jsx';
 import ClayButton from './ui/ClayButton.jsx';
+import EmojiOverlay from './ui/EmojiOverlay.jsx';
 import BlobCharacter from './characters/BlobCharacter.jsx';
+import { startMusic, stopMusic } from '../utils/sound.js';
 
 import LobbyScreen from './screens/LobbyScreen.jsx';
 import RoundAnnouncement from './screens/RoundAnnouncement.jsx';
@@ -110,6 +112,7 @@ export default function HostScreen() {
       )}
 
       {!ended && <HostControls gameState={gameState} roomCode={roomCode} actions={actions} />}
+      <EmojiOverlay />
     </SwirlyBackground>
   );
 }
@@ -117,6 +120,7 @@ export default function HostScreen() {
 function HostControls({ gameState, roomCode, actions }) {
   const { players } = useGame();
   const [showKick, setShowKick] = useState(false);
+  const [music, setMusic] = useState(false);
 
   const canAdvance = ['ROUND_START', 'REVEAL_PROMPT', 'REVEAL_VOTES', 'SCOREBOARD', 'ANSWERING', 'VOTING'].includes(gameState);
   const isManual = gameState === 'REVEAL_VOTES' || gameState === 'SCOREBOARD';
@@ -142,6 +146,9 @@ function HostControls({ gameState, roomCode, actions }) {
             {label}
           </ClayButton>
         )}
+        <ClayButton size="sm" variant="neutral" onClick={() => { if (music) { stopMusic(); setMusic(false); } else { startMusic(); setMusic(true); } }}>
+          {music ? '🔊 Music' : '🔇 Music'}
+        </ClayButton>
         <ClayButton size="sm" variant="neutral" onClick={() => setShowKick((s) => !s)}>Kick</ClayButton>
         <ClayButton size="sm" variant="danger" onClick={() => { if (window.confirm('End the game for everyone?')) actions.hostEnd(roomCode); }}>End</ClayButton>
       </div>

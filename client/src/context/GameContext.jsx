@@ -158,6 +158,9 @@ export function GameProvider({ children }) {
     hostSkip: (roomCode) => socket.emit('host_skip', { roomCode }),
     hostKick: (roomCode, playerId) => socket.emit('host_kick', { roomCode, playerId }),
     hostEnd: (roomCode) => socket.emit('host_end', { roomCode }),
+    hostSettings: (roomCode, settings) => socket.emit('host_settings', { roomCode, settings }),
+    hostPlayAgain: (roomCode) => socket.emit('host_play_again', { roomCode }),
+    emojiReaction: (roomCode, emoji) => socket.emit('emoji_reaction', { roomCode, emoji }),
   };
 
   const value = {

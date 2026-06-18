@@ -1,7 +1,7 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useGame } from '../../context/GameContext.jsx';
-import CharacterAvatar from '../characters/CharacterAvatar.jsx';
+import { Character3DSceneLazy } from '../characters/Character3DLazy.jsx';
 import ClayButton from '../ui/ClayButton.jsx';
 import ClayTitle from '../ui/ClayTitle.jsx';
 import { fonts } from '../../gameTheme.js';
@@ -34,25 +34,17 @@ export default function LobbyScreen() {
         {roomCode}
       </div>
 
-      {/* Players walk in from the bottom with a spring bounce */}
-      <div className="flex flex-wrap justify-center items-end gap-x-6 gap-y-4 min-h-[160px]">
-        <AnimatePresence>
-          {active.map((p, i) => (
-            <motion.div
-              key={p.id}
-              initial={{ y: 180, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 120, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 18, delay: i * 0.04 }}
-            >
-              <CharacterAvatar avatar={p.avatar} color={p.color} name={p.username} size={96} showName mood="idle" />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {active.length === 0 && (
+      {/* Joined players shown as real 3D clay characters in one shared canvas */}
+      <div className="w-full max-w-5xl min-h-[200px] flex items-center justify-center">
+        {active.length === 0 ? (
           <p className="text-white/70 text-2xl self-center" style={{ fontFamily: fonts.display }}>
             Waiting for players…
           </p>
+        ) : (
+          <Character3DSceneLazy
+            height={260}
+            characters={active.map((p) => ({ id: p.id, type: p.avatar, name: p.username, mood: 'idle' }))}
+          />
         )}
       </div>
 
@@ -71,13 +63,54 @@ export default function LobbyScreen() {
         {active.length} joined — need at least 3 (up to 8)
       </p>
 
+      <Settings settings={payload.settings} roomCode={roomCode} onChange={actions.hostSettings} />
+
       {canStart && (
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }}>
+        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }} className="mt-6">
           <ClayButton size="lg" variant="primary" onClick={() => actions.startGame(roomCode)}>
             START GAME
           </ClayButton>
         </motion.div>
       )}
+    </div>
+  );
+}
+
+const ART_STYLES = ['claymation diorama', 'watercolor painting', 'pixel art', '3D pixar render', 'comic book', 'crayon drawing', 'neon vaporwave'];
+
+function Settings({ settings, roomCode, onChange }) {
+  const s = settings || { totalRounds: 3, answerTime: 60, voteTime: 30, artStyle: 'claymation diorama' };
+  const set = (patch) => onChange(roomCode, patch);
+  const Stepper = ({ label, value, lo, hi, step, field, suffix }) => (
+    <div className="flex items-center justify-between gap-3 py-1">
+      <span className="text-white/80" style={{ fontFamily: fonts.body, fontWeight: 800 }}>{label}</span>
+      <div className="flex items-center gap-2">
+        <button onClick={() => set({ [field]: Math.max(lo, value - step) })} className="w-8 h-8 rounded-full bg-white/15 text-white text-xl leading-none">−</button>
+        <span className="text-white w-16 text-center" style={{ fontFamily: fonts.display, fontSize: '1.2rem' }}>{value}{suffix}</span>
+        <button onClick={() => set({ [field]: Math.min(hi, value + step) })} className="w-8 h-8 rounded-full bg-white/15 text-white text-xl leading-none">+</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="w-full max-w-md mx-auto rounded-2xl px-5 py-4 text-left" style={{ background: 'rgba(0,0,0,0.3)', border: '2px solid rgba(255,255,255,0.12)' }}>
+      <div className="text-center text-quipgold mb-2" style={{ fontFamily: fonts.heading, fontSize: '1.3rem' }}>GAME SETTINGS</div>
+      <Stepper label="Rounds" value={s.totalRounds} lo={2} hi={5} step={1} field="totalRounds" suffix="" />
+      <Stepper label="Answer time" value={s.answerTime} lo={20} hi={120} step={5} field="answerTime" suffix="s" />
+      <Stepper label="Vote time" value={s.voteTime} lo={10} hi={60} step={5} field="voteTime" suffix="s" />
+      <div className="flex items-center justify-between gap-3 py-1 mt-1">
+        <span className="text-white/80" style={{ fontFamily: fonts.body, fontWeight: 800 }}>Image style</span>
+        <select
+          value={s.artStyle}
+          onChange={(e) => set({ artStyle: e.target.value })}
+          className="rounded-lg bg-white/15 text-white px-2 py-1 outline-none"
+          style={{ fontFamily: fonts.body }}
+        >
+          {ART_STYLES.map((a) => (
+            <option key={a} value={a} className="text-black">{a}</option>
+          ))}
+        </select>
+      </div>
+      <p className="text-white/40 text-xs mt-2" style={{ fontFamily: fonts.body }}>The last round is always Thriplash.</p>
     </div>
   );
 }

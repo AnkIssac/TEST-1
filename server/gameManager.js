@@ -6,6 +6,18 @@ const { standardPrompts, thriplashPrompts } = require('./prompts');
 const { filterProfanity } = require('./profanityFilter');
 const imageGen = require('./imageGen');
 const { pickQuip } = require('./narratorQuips');
+const { generatePrompts } = require('./promptGen');
+
+// Is the current round the final "Thriplash" round? (Thriplash is always last.)
+function thriRound(room) {
+  return room.round === room.settings.totalRounds;
+}
+
+function clampNum(v, lo, hi, dflt) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.max(lo, Math.min(hi, Math.round(n)));
+}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -148,7 +160,8 @@ function buildPublicPayload(room, extra = {}) {
     roomCode: room.code,
     state: room.state,
     round: room.round,
-    totalRounds: 3,
+    totalRounds: room.settings.totalRounds,
+    settings: room.settings,
     players: serializePlayers(room),
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
@@ -157,12 +170,12 @@ function buildPublicPayload(room, extra = {}) {
   // Per-state extras
   if (room.state === STATES.ANSWERING) {
     base.answering = {
-      isThriplash: room.round === 3,
-      timeLimit: room.round === 3 ? ANSWER_TIME_THRIPLASH : ANSWER_TIME_STANDARD,
-      thriIndex: room.round === 3 ? room.thriAnswerIndex : null,
-      thriTotal: room.round === 3 ? room.roundPrompts.length : null,
+      isThriplash: thriRound(room),
+      timeLimit: thriRound(room) ? room.settings.thriAnswerTime : room.settings.answerTime,
+      thriIndex: thriRound(room) ? room.thriAnswerIndex : null,
+      thriTotal: thriRound(room) ? room.roundPrompts.length : null,
       thriPrompt:
-        room.round === 3 && room.roundPrompts[room.thriAnswerIndex]
+        thriRound(room) && room.roundPrompts[room.thriAnswerIndex]
           ? room.roundPrompts[room.thriAnswerIndex].text
           : null,
       submittedCount: countSubmitted(room),
@@ -180,8 +193,8 @@ function buildPublicPayload(room, extra = {}) {
     base.prompt = serializePrompt(room, prompt, room.state === STATES.REVEAL_VOTES);
     base.promptNumber = room.currentPromptIndex + 1;
     base.promptTotal = room.roundPrompts.length;
-    base.isThriplash = room.round === 3;
-    base.voteTimeLimit = VOTE_TIME;
+    base.isThriplash = thriRound(room);
+    base.voteTimeLimit = room.settings.voteTime;
   }
 
   if (room.state === STATES.REVEAL_VOTES) {
@@ -227,7 +240,7 @@ function serializePrompt(room, prompt, reveal) {
 }
 
 function countSubmitted(room) {
-  if (room.round === 3) {
+  if (thriRound(room)) {
     const prompt = room.roundPrompts[room.thriAnswerIndex];
     if (!prompt) return 0;
     return connectedActivePlayers(room).filter((p) => prompt.answers[p.id]).length;
@@ -243,7 +256,7 @@ function countSubmitted(room) {
 // (used by the host screen to show per-character checkmarks).
 function getSubmittedIds(room) {
   const players = activePlayers(room);
-  if (room.round === 3) {
+  if (thriRound(room)) {
     const prompt = room.roundPrompts[room.thriAnswerIndex];
     if (!prompt) return [];
     return players.filter((p) => prompt.answers[p.id]).map((p) => p.id);
@@ -342,8 +355,26 @@ function createRoom(hostSocketId) {
     phaseTimeout: null,
     pendingAdvance: null,
     colorPool: shuffle(COLORS.map((_, i) => i)), // indices, shuffled for variety
+    // Host-configurable settings (changeable in the lobby).
+    settings: {
+      totalRounds: 3, // last round is always Thriplash
+      answerTime: ANSWER_TIME_STANDARD,
+      thriAnswerTime: ANSWER_TIME_THRIPLASH,
+      voteTime: VOTE_TIME,
+      artStyle: 'claymation diorama',
+    },
+    aiPrompts: null, // { standard:[], thriplash:[] } when AI generation succeeds
   };
   rooms.set(code, room);
+
+  // Fire-and-forget AI prompt generation — fills room.aiPrompts during the
+  // lobby wait. Falls back to the built-in bank if it fails / no API key.
+  generatePrompts({ standardCount: 36, thriplashCount: 12 })
+    .then((res) => {
+      if (res && rooms.has(code)) room.aiPrompts = res;
+    })
+    .catch(() => {});
+
   return room;
 }
 
@@ -494,13 +525,24 @@ function drawPrompts(room, source, count) {
   return chosen;
 }
 
+// Prompt pools: AI-generated prompts (if available) first, with the built-in
+// bank appended as overflow so there are always enough unique prompts.
+function standardPool(room) {
+  const ai = (room.aiPrompts && room.aiPrompts.standard) || [];
+  return ai.length ? [...ai, ...standardPrompts] : standardPrompts;
+}
+function thriplashPool(room) {
+  const ai = (room.aiPrompts && room.aiPrompts.thriplash) || [];
+  return ai.length ? [...ai, ...thriplashPrompts] : thriplashPrompts;
+}
+
 function buildRoundPrompts(room) {
   room.roundPrompts = [];
   const players = shuffle(activePlayers(room)); // randomize pairing order
 
-  if (room.round === 3) {
+  if (thriRound(room)) {
     // Thriplash: 3 prompts, everyone answers all of them.
-    const texts = drawPrompts(room, thriplashPrompts, 3);
+    const texts = drawPrompts(room, thriplashPool(room), 3);
     texts.forEach((text) => {
       room.roundPrompts.push({
         id: newId('q'),
@@ -518,7 +560,7 @@ function buildRoundPrompts(room) {
   // player k and player (k+1). Each player ends up with exactly 2 prompts and
   // each prompt is answered by exactly 2 players.
   const n = players.length;
-  const texts = drawPrompts(room, standardPrompts, n);
+  const texts = drawPrompts(room, standardPool(room), n);
   for (let k = 0; k < n; k++) {
     const a = players[k];
     const b = players[(k + 1) % n];
@@ -535,7 +577,7 @@ function buildRoundPrompts(room) {
 
 function beginAnswering(room) {
   room.state = STATES.ANSWERING;
-  if (room.round === 3) {
+  if (thriRound(room)) {
     room.thriAnswerIndex = 0;
     beginThriplashAnswer(room);
     return;
@@ -543,14 +585,14 @@ function beginAnswering(room) {
   // R1/R2: send each player their two prompts; single 60s window.
   activePlayers(room).forEach((p) => sendPromptsTo(room, p));
   broadcastState(room);
-  startTimer(room, ANSWER_TIME_STANDARD, () => collectAnswers(room));
+  startTimer(room, room.settings.answerTime, () => collectAnswers(room));
 }
 
 function beginThriplashAnswer(room) {
   room.state = STATES.ANSWERING;
   activePlayers(room).forEach((p) => sendPromptsTo(room, p));
   broadcastState(room);
-  startTimer(room, ANSWER_TIME_THRIPLASH, () => {
+  startTimer(room, room.settings.thriAnswerTime, () => {
     fillSafetyForPrompt(room, room.roundPrompts[room.thriAnswerIndex]);
     if (room.thriAnswerIndex < room.roundPrompts.length - 1) {
       room.thriAnswerIndex += 1;
@@ -564,7 +606,7 @@ function beginThriplashAnswer(room) {
 function sendPromptsTo(room, player) {
   if (player.isAudience) return;
   let prompts;
-  if (room.round === 3) {
+  if (thriRound(room)) {
     const cur = room.roundPrompts[room.thriAnswerIndex];
     prompts = cur ? [{ id: cur.id, text: cur.text }] : [];
   } else {
@@ -575,10 +617,10 @@ function sendPromptsTo(room, player) {
   if (player.connected) {
     io.to(player.socketId).emit('your_prompts', {
       prompts,
-      timeLimit: room.round === 3 ? ANSWER_TIME_THRIPLASH : ANSWER_TIME_STANDARD,
-      isThriplash: room.round === 3,
-      thriIndex: room.round === 3 ? room.thriAnswerIndex : null,
-      thriTotal: room.round === 3 ? room.roundPrompts.length : null,
+      timeLimit: thriRound(room) ? room.settings.thriAnswerTime : room.settings.answerTime,
+      isThriplash: thriRound(room),
+      thriIndex: thriRound(room) ? room.thriAnswerIndex : null,
+      thriTotal: thriRound(room) ? room.roundPrompts.length : null,
     });
   }
 }
@@ -597,7 +639,7 @@ function submitAnswer(socket, { roomCode, promptId, answer }) {
   const prompt = room.roundPrompts.find((p) => p.id === promptId);
   if (!prompt) return;
   if (!prompt.answererIds.includes(playerId)) return; // not your prompt
-  if (room.round === 3 && room.roundPrompts[room.thriAnswerIndex].id !== promptId) return; // only current thri prompt
+  if (thriRound(room) && room.roundPrompts[room.thriAnswerIndex].id !== promptId) return; // only current thri prompt
 
   const text = (answer || '').toString().trim().slice(0, MAX_ANSWER);
   if (!text) return;
@@ -611,7 +653,7 @@ function submitAnswer(socket, { roomCode, promptId, answer }) {
 }
 
 function maybeFinishAnswering(room) {
-  if (room.round === 3) {
+  if (thriRound(room)) {
     const prompt = room.roundPrompts[room.thriAnswerIndex];
     const everyone = connectedActivePlayers(room).every((p) => prompt.answers[p.id]);
     if (everyone) endTimerNow(room);
@@ -664,11 +706,11 @@ function beginRevealPrompt(room) {
 function beginVoting(room) {
   room.state = STATES.VOTING;
   broadcastState(room);
-  startTimer(room, VOTE_TIME, () => revealVotes(room));
+  startTimer(room, room.settings.voteTime, () => revealVotes(room));
 }
 
 function getEligibleVoterIds(room, prompt) {
-  if (room.round === 3) {
+  if (thriRound(room)) {
     // Everyone connected can vote (they just cannot pick their own answer).
     return allPlayers(room)
       .filter((p) => p.connected)
@@ -712,7 +754,7 @@ function submitVote(socket, { roomCode, promptId, chosenPlayerId }) {
 
 function revealVotes(room) {
   const prompt = room.roundPrompts[room.currentPromptIndex];
-  const pointsPerVote = room.round === 3 ? POINTS_PER_VOTE_THRIPLASH : POINTS_PER_VOTE_STANDARD;
+  const pointsPerVote = thriRound(room) ? POINTS_PER_VOTE_THRIPLASH : POINTS_PER_VOTE_STANDARD;
 
   const authorIds = Object.keys(prompt.answers);
   const counts = {};
@@ -726,7 +768,7 @@ function revealVotes(room) {
   let isItAQuiplash = false; // exact 50/50 (standard rounds only, 2 answers)
 
   if (totalVotes > 0) {
-    if (room.round !== 3 && authorIds.length === 2) {
+    if (!thriRound(room) && authorIds.length === 2) {
       const [a, b] = authorIds;
       if (counts[a] === counts[b]) {
         // exact 50/50
@@ -787,7 +829,7 @@ function revealVotes(room) {
     breakdown,
     anyQuiplash: quiplashWinners.size > 0,
     isItAQuiplash,
-    isThriplash: room.round === 3,
+    isThriplash: thriRound(room),
     narratorQuip: pickQuip(),
   };
 
@@ -800,7 +842,7 @@ function revealVotes(room) {
   const revealPromptId = prompt.id;
   const imgPrompt = buildImagePrompt(room.lastResults);
   imageGen
-    .generateImage(imgPrompt)
+    .generateImage(imgPrompt, { style: room.settings.artStyle })
     .then(({ imageUrl, skipped }) => {
       // Race guard: ignore if the room is gone or the host already advanced.
       const cur = room.roundPrompts[room.currentPromptIndex];
@@ -941,7 +983,7 @@ function advanceAfterReveal(room) {
 }
 
 function advanceAfterScoreboard(room) {
-  if (room.round < 3) {
+  if (room.round < room.settings.totalRounds) {
     beginRound(room);
   } else {
     showWinner(room);
@@ -978,6 +1020,55 @@ function hostEnd(socket, { roomCode }) {
   if (!room || socket.id !== room.hostSocketId) return;
   io.to(room.code).emit('game_ended', { reason: 'The host ended the game.' });
   destroyRoom(room);
+}
+
+// Host updates lobby settings (rounds / timers / image art style).
+function updateSettings(socket, { roomCode, settings }) {
+  const room = getRoom(roomCode);
+  if (!room || socket.id !== room.hostSocketId || room.state !== STATES.LOBBY) return;
+  const s = settings || {};
+  if (s.totalRounds != null) room.settings.totalRounds = clampNum(s.totalRounds, 2, 5, room.settings.totalRounds);
+  if (s.answerTime != null) room.settings.answerTime = clampNum(s.answerTime, 20, 120, room.settings.answerTime);
+  if (s.thriAnswerTime != null) room.settings.thriAnswerTime = clampNum(s.thriAnswerTime, 30, 150, room.settings.thriAnswerTime);
+  if (s.voteTime != null) room.settings.voteTime = clampNum(s.voteTime, 10, 60, room.settings.voteTime);
+  if (typeof s.artStyle === 'string' && s.artStyle.trim()) room.settings.artStyle = s.artStyle.trim().slice(0, 60);
+  broadcastState(room);
+}
+
+// Play again: reset scores/round but KEEP players, settings, AI prompts, and the
+// usedPrompts history so questions don't repeat across consecutive games.
+function hostPlayAgain(socket, { roomCode }) {
+  const room = getRoom(roomCode);
+  if (!room || socket.id !== room.hostSocketId) return;
+  clearTimer(room);
+  clearPending(room);
+  room.round = 0;
+  room.state = STATES.LOBBY;
+  room.roundPrompts = [];
+  room.currentPromptIndex = 0;
+  room.thriAnswerIndex = 0;
+  room.lastResults = null;
+  room.currentImage = null;
+  room.winners = [];
+  room.players.forEach((p) => {
+    p.score = 0;
+    p.roundStartScore = 0;
+  });
+  emitPlayers(room);
+  broadcastState(room);
+}
+
+// Broadcast a floating emoji reaction from a player/audience to the room.
+const ALLOWED_EMOJI = ['😂', '😮', '🔥', '💀', '👏', '❤️', '🤡', '😬'];
+function emojiReaction(socket, { roomCode, emoji }) {
+  const room = getRoom(roomCode);
+  if (!room || !ALLOWED_EMOJI.includes(emoji)) return;
+  const player = room.players.get(socket.data.playerId);
+  io.to(room.code).emit('emoji_burst', {
+    emoji,
+    avatar: player ? player.avatar : 'blob',
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1050,6 +1141,9 @@ module.exports = {
   hostSkip,
   hostKick,
   hostEnd,
+  updateSettings,
+  hostPlayAgain,
+  emojiReaction,
   attachHost,
   handleDisconnect,
   // exported for testing/inspection

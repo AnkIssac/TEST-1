@@ -11,12 +11,12 @@ function picsumFallback() {
   return `https://picsum.photos/seed/${Date.now()}-${Math.floor(Math.random() * 1e6)}/600/400`;
 }
 
-// Wrap the raw quip in a consistent clay/playdough art direction.
-function styleImagePrompt(prompt) {
+// Wrap the raw quip in the chosen art direction (host-configurable style).
+function styleImagePrompt(prompt, style) {
   const clean = (prompt || '').toString().trim().slice(0, 600) || 'a silly party game moment';
+  const art = (style || 'claymation diorama').toString().trim().slice(0, 80);
   return (
-    'Cute claymation / playdough diorama, stop-motion style, soft studio lighting, ' +
-    'colorful and goofy, of: ' +
+    `Cute ${art}, stop-motion style, soft studio lighting, colorful and goofy, of: ` +
     clean +
     '. No text, no words, no letters.'
   );
@@ -49,7 +49,7 @@ async function generateImage(prompt, opts = {}) {
       },
       body: JSON.stringify({
         model: 'dall-e-3',
-        prompt: styleImagePrompt(prompt),
+        prompt: styleImagePrompt(prompt, opts.style),
         n: 1,
         size: '1024x1024',
       }),
