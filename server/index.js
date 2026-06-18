@@ -68,7 +68,17 @@ io.on('connection', (socket) => {
     socket.emit('room_created', { roomCode: room.code });
     socket.emit('game_state_update', {
       state: gm.STATES.LOBBY,
-      payload: { roomCode: room.code, state: gm.STATES.LOBBY, players: [], round: 0, totalRounds: 3 },
+      payload: {
+        roomCode: room.code,
+        state: gm.STATES.LOBBY,
+        players: [],
+        round: 0,
+        totalRounds: room.settings.totalRounds,
+        settings: room.settings,
+        hostConnected: true,
+        minPlayers: 3,
+        maxPlayers: 8,
+      },
     });
   });
 

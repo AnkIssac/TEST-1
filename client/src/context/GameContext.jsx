@@ -31,10 +31,18 @@ export function GameProvider({ children }) {
   const [kicked, setKicked] = useState(null);
 
   const warnedRef = useRef(false); // ensures one timer-warning beep per phase
+  const sessionRef = useRef(null); // { roomCode, username } for player auto-rejoin
+  const leftRef = useRef(false); // true once the player intentionally leaves
 
   useEffect(() => {
     function onConnect() {
       setConnected(true);
+      // Auto-rejoin after a dropped socket so a network blip / phone backgrounding
+      // doesn't end the player's game. Skipped if they intentionally left.
+      const s = sessionRef.current;
+      if (s && !leftRef.current) {
+        socket.emit('join_game', { roomCode: s.roomCode, username: s.username });
+      }
     }
     function onDisconnect() {
       setConnected(false);
@@ -48,6 +56,13 @@ export function GameProvider({ children }) {
       warnedRef.current = false;
       // Clear stale vote counts when leaving voting.
       if (state !== 'VOTING' && state !== 'REVEAL_VOTES') setVoteCounts({});
+      // Back in the lobby (e.g. Play Again) — clear any terminal screens.
+      if (state === 'LOBBY') {
+        setEnded(null);
+        setKicked(null);
+      }
+      // Prompts only matter while answering.
+      if (state !== 'ANSWERING') setMyPrompts(null);
       // Reveal image: seed from the payload mirror on entry, clear on exit.
       if (state === 'REVEAL_VOTES') setRevealImage((p && p.image) || null);
       else setRevealImage(null);
@@ -145,7 +160,25 @@ export function GameProvider({ children }) {
     joinGame: (roomCode, username) => {
       primeAudio();
       setJoinError('');
-      socket.emit('join_game', { roomCode: (roomCode || '').toUpperCase(), username });
+      const code = (roomCode || '').toUpperCase();
+      leftRef.current = false;
+      sessionRef.current = { roomCode: code, username }; // enable auto-rejoin on reconnect
+      socket.emit('join_game', { roomCode: code, username });
+    },
+    // Cleanly leave: stop auto-rejoin and reset all player-side state so the
+    // join screen doesn't bounce us back into a dead game.
+    leaveGame: () => {
+      leftRef.current = true;
+      sessionRef.current = null;
+      setMe(null);
+      setEnded(null);
+      setKicked(null);
+      setMyPrompts(null);
+      setJoinError('');
+      setGameState('LOBBY');
+      setPayload({});
+      setVoteCounts({});
+      setRevealImage(null);
     },
     startGame: (roomCode) => socket.emit('start_game', { roomCode }),
     submitAnswer: (roomCode, promptId, answer) =>
@@ -179,6 +212,7 @@ export function GameProvider({ children }) {
     hostRoomCode,
     ended,
     kicked,
+    hostConnected: payload && payload.hostConnected !== false,
     setMyPrompts,
     actions,
   };

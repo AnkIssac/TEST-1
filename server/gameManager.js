@@ -65,6 +65,9 @@ const QUIPLASH_BONUS = 500;
 
 const ROUND_START_DELAY = 4000; // ms before answering begins (host can skip)
 const REVEAL_PROMPT_DELAY = 4000; // ms a prompt is shown before voting opens
+const REVEAL_VOTES_AUTO = 18000; // ms before auto-advancing past results (host can click sooner)
+const SCOREBOARD_AUTO = 14000; // ms before auto-advancing past the scoreboard
+const HOST_GRACE_MS = 45000; // ms the room survives a host disconnect, awaiting reattach
 
 // ---------------------------------------------------------------------------
 // Module state
@@ -165,6 +168,7 @@ function buildPublicPayload(room, extra = {}) {
     players: serializePlayers(room),
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
+    hostConnected: room.hostConnected,
   };
 
   // Per-state extras
@@ -336,7 +340,10 @@ function createRoom(hostSocketId) {
   const code = generateRoomCode();
   const room = {
     code,
+    token: newId('t'), // stable per-room id for async race guards
     hostSocketId,
+    hostConnected: true,
+    hostGraceTimeout: null, // survives a brief host disconnect
     players: new Map(), // playerId -> player
     state: STATES.LOBBY,
     round: 0,
@@ -385,6 +392,10 @@ function getRoom(code) {
 function destroyRoom(room) {
   clearTimer(room);
   clearPending(room);
+  if (room.hostGraceTimeout) {
+    clearTimeout(room.hostGraceTimeout);
+    room.hostGraceTimeout = null;
+  }
   rooms.delete(room.code);
 }
 
@@ -840,13 +851,14 @@ function revealVotes(room) {
   // Kick off AI image generation — fire-and-forget so it NEVER blocks the game.
   // The reveal renders immediately; the image pops in via image_ready when ready.
   const revealPromptId = prompt.id;
+  const sessionToken = room.token;
   const imgPrompt = buildImagePrompt(room.lastResults);
   imageGen
     .generateImage(imgPrompt, { style: room.settings.artStyle })
     .then(({ imageUrl, skipped }) => {
-      // Race guard: ignore if the room is gone or the host already advanced.
+      // Race guard: ignore if the room is gone/reused or the host already advanced.
       const cur = room.roundPrompts[room.currentPromptIndex];
-      if (!rooms.has(room.code) || !cur || cur.id !== revealPromptId) return;
+      if (!rooms.has(room.code) || room.token !== sessionToken || !cur || cur.id !== revealPromptId) return;
       if (room.state !== STATES.REVEAL_VOTES) return;
       room.currentImage = { promptId: revealPromptId, imageUrl, skipped };
       io.to(room.code).emit('image_ready', room.currentImage);
@@ -854,7 +866,10 @@ function revealVotes(room) {
     .catch(() => {
       /* generateImage never rejects, but stay safe */
     });
-  // Wait for host_next to continue.
+
+  // Auto-advance fallback so the game never stalls if the host is idle/gone.
+  // The host's Next button advances sooner via runPending().
+  scheduleAdvance(room, REVEAL_VOTES_AUTO, () => advanceAfterReveal(room));
 }
 
 // Strip the "___" blank and trailing punctuation so the prompt reads as a scene.
@@ -921,7 +936,8 @@ function buildScoreboard(room) {
 function showScoreboard(room) {
   room.state = STATES.SCOREBOARD;
   broadcastState(room);
-  // Wait for host_next.
+  // Auto-advance fallback (host can continue sooner via runPending()).
+  scheduleAdvance(room, SCOREBOARD_AUTO, () => advanceAfterScoreboard(room));
 }
 
 function showWinner(room) {
@@ -963,10 +979,10 @@ function hostNext(socket, { roomCode }) {
       endTimerNow(room); // -> revealVotes
       break;
     case STATES.REVEAL_VOTES:
-      advanceAfterReveal(room);
+      runPending(room); // -> advanceAfterReveal (cancels the auto-advance timer)
       break;
     case STATES.SCOREBOARD:
-      advanceAfterScoreboard(room);
+      runPending(room); // -> advanceAfterScoreboard
       break;
     default:
       break;
@@ -1006,9 +1022,17 @@ function hostKick(socket, { roomCode, playerId }) {
   if (!room || socket.id !== room.hostSocketId) return;
   const player = room.players.get(playerId);
   if (!player) return;
-  // Disconnect their socket from the room and remove them.
+  // Tell them, then actually remove their socket from the room channel + clear
+  // its server-side session so they stop receiving broadcasts and won't be
+  // treated as a rejoin.
   if (player.socketId) {
     io.to(player.socketId).emit('kicked', { reason: 'Removed by host.' });
+    const sock = io.sockets.sockets.get(player.socketId);
+    if (sock) {
+      sock.leave(room.code);
+      sock.data.roomCode = null;
+      sock.data.playerId = null;
+    }
   }
   room.players.delete(playerId);
   emitPlayers(room);
@@ -1081,10 +1105,18 @@ function handleDisconnect(socket) {
   const room = getRoom(code);
   if (!room) return;
 
-  // Host disconnected -> end the room.
+  // Host disconnected -> DON'T destroy immediately. Keep the room alive for a
+  // grace window so a refresh / network blip can reattach (attachHost). Players
+  // keep playing; the client shows a "host reconnecting" banner.
   if (socket.id === room.hostSocketId) {
-    io.to(room.code).emit('game_ended', { reason: 'The host disconnected.' });
-    destroyRoom(room);
+    if (room.hostGraceTimeout) return; // already counting down
+    room.hostConnected = false;
+    broadcastState(room);
+    room.hostGraceTimeout = setTimeout(() => {
+      room.hostGraceTimeout = null;
+      io.to(room.code).emit('game_ended', { reason: 'The host left and did not return.' });
+      destroyRoom(room);
+    }, HOST_GRACE_MS);
     return;
   }
 
@@ -1105,6 +1137,7 @@ function handleDisconnect(socket) {
   if (room.state === STATES.ANSWERING) maybeFinishAnswering(room);
   if (room.state === STATES.VOTING) {
     const prompt = room.roundPrompts[room.currentPromptIndex];
+    if (!prompt) return; // defensive: nothing to tally
     const eligible = getEligibleVoterIds(room, prompt);
     if (eligible.length > 0 && eligible.every((id) => prompt.votes[id])) endTimerNow(room);
   }
@@ -1120,7 +1153,13 @@ function attachHost(socket, { roomCode }) {
     socket.emit('host_error', { message: 'Room not found.' });
     return;
   }
+  // The host reconnected (refresh / network blip): cancel the pending teardown.
+  if (room.hostGraceTimeout) {
+    clearTimeout(room.hostGraceTimeout);
+    room.hostGraceTimeout = null;
+  }
   room.hostSocketId = socket.id;
+  room.hostConnected = true;
   socket.join(room.code);
   socket.data.roomCode = room.code;
   socket.data.isHost = true;

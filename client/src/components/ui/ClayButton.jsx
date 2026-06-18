@@ -19,6 +19,8 @@ export default function ClayButton({
   size = 'md',
   className = '',
   type = 'button',
+  autoFocus = false,
+  ariaLabel,
 }) {
   const v = VARIANTS[variant] || VARIANTS.primary;
   const sizes = {
@@ -31,9 +33,11 @@ export default function ClayButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      autoFocus={autoFocus}
+      aria-label={ariaLabel}
       whileTap={disabled ? {} : { scale: 0.92, y: 4, boxShadow: `0 2px 0 ${v.shadow}` }}
       whileHover={disabled ? {} : { scale: 1.03 }}
-      className={`rounded-2xl select-none ${sizes[size]} ${className} ${disabled ? 'opacity-40' : ''}`}
+      className={`rounded-2xl select-none focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60 ${sizes[size]} ${className} ${disabled ? 'opacity-40' : ''}`}
       style={{
         background: v.bg,
         color: v.fg,

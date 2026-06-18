@@ -59,9 +59,16 @@ function PlayerBody({ gameState, payload, me }) {
 }
 
 export default function PlayerScreen() {
-  const { me, gameState, payload, ended, kicked } = useGame();
+  const { me, gameState, payload, ended, kicked, hostConnected, actions } = useGame();
   const navigate = useNavigate();
   const lastRoundSeen = useRef(0);
+
+  // Cleanly leave: reset all player state, then go to the join screen. Without
+  // the reset, the join screen would see stale `me` and bounce straight back.
+  const backToJoin = () => {
+    actions.leaveGame();
+    navigate('/');
+  };
 
   // If we have no identity (opened /play directly), go back to join.
   useEffect(() => {
@@ -77,7 +84,7 @@ export default function PlayerScreen() {
           <div className="text-6xl mb-4">👋</div>
           <h2 className="text-white" style={{ fontFamily: fonts.heading, fontSize: '2rem' }}>You were removed</h2>
           <p className="text-white/60 mt-2" style={{ fontFamily: fonts.body }}>{kicked.reason}</p>
-          <div className="mt-6"><ClayButton onClick={() => navigate('/')}>Back to Join</ClayButton></div>
+          <div className="mt-6"><ClayButton autoFocus onClick={backToJoin}>Back to Join</ClayButton></div>
         </Centered>
       </SwirlyBackground>
     );
@@ -90,7 +97,7 @@ export default function PlayerScreen() {
           <div className="text-6xl mb-4">🏁</div>
           <h2 className="text-white" style={{ fontFamily: fonts.heading, fontSize: '2rem' }}>Game Over</h2>
           <p className="text-white/60 mt-2" style={{ fontFamily: fonts.body }}>{ended.reason}</p>
-          <div className="mt-6"><ClayButton onClick={() => navigate('/')}>Back to Join</ClayButton></div>
+          <div className="mt-6"><ClayButton autoFocus onClick={backToJoin}>Back to Join</ClayButton></div>
         </Centered>
       </SwirlyBackground>
     );
@@ -101,7 +108,12 @@ export default function PlayerScreen() {
   return (
     <SwirlyBackground variant={theme}>
       <div className="mx-auto max-w-[480px] min-h-screen flex flex-col">
-        <TopBar me={me} />
+        <TopBar me={me} onLeave={backToJoin} />
+        {!hostConnected && (
+          <div className="text-center text-amber-200 text-sm py-1.5 px-3" style={{ background: 'rgba(120,80,0,0.4)', fontFamily: fonts.body }}>
+            📺 Host reconnecting… hang tight, the game is paused.
+          </div>
+        )}
         <div className="flex-1">
           <AnimatePresence mode="wait">
             <motion.div key={gameState} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
@@ -119,15 +131,25 @@ export default function PlayerScreen() {
   );
 }
 
-function TopBar({ me }) {
+function TopBar({ me, onLeave }) {
   return (
     <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
       <div className="flex items-center gap-2">
         <BlobCharacter type={me.avatar} size={28} animate={false} />
         <span className="text-white" style={{ fontFamily: fonts.display }}>{me.isAudience ? 'Audience' : 'You'}</span>
       </div>
-      <div className="text-white/50 text-sm" style={{ fontFamily: fonts.body }}>
-        Room <span className="text-white tracking-widest" style={{ fontFamily: fonts.display }}>{me.roomCode}</span>
+      <div className="flex items-center gap-3">
+        <div className="text-white/50 text-sm" style={{ fontFamily: fonts.body }}>
+          Room <span className="text-white tracking-widest" style={{ fontFamily: fonts.display }}>{me.roomCode}</span>
+        </div>
+        <button
+          onClick={onLeave}
+          aria-label="Leave game"
+          className="text-white/50 hover:text-white text-lg leading-none px-2 py-1 rounded-md"
+          style={{ background: 'rgba(255,255,255,0.06)' }}
+        >
+          ✕
+        </button>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext.jsx';
+import socket from '../socket.js';
 import { themeFor, fonts } from '../gameTheme.js';
 import SwirlyBackground from './ui/SwirlyBackground.jsx';
 import RoomCodeBadge from './ui/RoomCodeBadge.jsx';
@@ -56,15 +57,46 @@ function ScreenFor({ gameState, round }) {
 
 export default function HostScreen() {
   const { gameState, payload, hostRoomCode, actions, ended } = useGame();
-  const createdRef = useRef(false);
+  const bootRef = useRef(false);
 
-  // Create the room exactly once when the host screen mounts.
+  // Host session resilience: remember the room code so a refresh or a dropped
+  // socket REATTACHES to the existing room (attach_host) instead of spawning a
+  // brand-new one — and the server keeps the room alive during the gap.
   useEffect(() => {
-    if (!createdRef.current) {
-      createdRef.current = true;
-      actions.createRoom();
+    const ensureHost = () => {
+      const code = localStorage.getItem('ql_host');
+      if (code) socket.emit('attach_host', { roomCode: code });
+      else socket.emit('create_room');
+    };
+    const onConnect = () => ensureHost(); // fires on reconnect (and first connect if not yet connected)
+    const onCreated = ({ roomCode }) => roomCode && localStorage.setItem('ql_host', roomCode);
+    const onAttached = ({ roomCode }) => roomCode && localStorage.setItem('ql_host', roomCode);
+    const onHostError = () => {
+      localStorage.removeItem('ql_host');
+      socket.emit('create_room');
+    };
+    const onEnded = () => localStorage.removeItem('ql_host');
+
+    socket.on('connect', onConnect);
+    socket.on('room_created', onCreated);
+    socket.on('host_attached', onAttached);
+    socket.on('host_error', onHostError);
+    socket.on('game_ended', onEnded);
+
+    // Bootstrap once (ref survives StrictMode's double-invoke). If the socket
+    // isn't connected yet, onConnect will bootstrap when it connects.
+    if (!bootRef.current) {
+      bootRef.current = true;
+      if (socket.connected) ensureHost();
     }
-  }, [actions]);
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('room_created', onCreated);
+      socket.off('host_attached', onAttached);
+      socket.off('host_error', onHostError);
+      socket.off('game_ended', onEnded);
+    };
+  }, []);
 
   const roomCode = hostRoomCode || payload.roomCode || '----';
   const theme = themeFor(gameState, payload.round);
